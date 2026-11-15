@@ -16,6 +16,7 @@
 #define UI_FACADE_ENGINE_H
 
 #include "types.h"
+#include "color.h"
 #include "vec.h"
 #include "cvector.h"
 
@@ -36,11 +37,7 @@ public:
 
     // editor/debugging
     void         SelectEntt(const EntityID id);
-    void         ShowEditorCursor(const bool showHide);
-    Entity*      GetEditorCursor();
-    void         UpdateEditorCursorTransform(const Vec2 pos, 
-                                             const Vec2i localSize, 
-                                             const int scale);
+    void         SelectEntts(const EntityID* ids, const int count);
 
     // game
     const char*  GetGameLevelName() const;

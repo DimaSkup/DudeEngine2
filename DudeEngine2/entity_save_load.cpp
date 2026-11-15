@@ -14,6 +14,7 @@
 \**********************************************************************************/
 #include "entity_save_load.h"
 
+#include "color.h"
 #include "asset_mgr.h"
 #include "entity_mgr.h"
 #include "log.h"

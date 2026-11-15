@@ -20,6 +20,7 @@
 #define UI_TEXT_MGR
 
 #include "types.h"
+#include "color.h"
 #include "cvector.h"
 #include "ui_font.h"
 #include <unordered_map>

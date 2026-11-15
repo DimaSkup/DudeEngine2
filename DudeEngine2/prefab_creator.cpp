@@ -1802,8 +1802,9 @@ void CreatePrefabsTrees()
     pTree->GetComponent<Hierarchy>()->AddChild(pShadow);
     h->SetRelativePos({ 74, 376 });
 
-    
+    //
     // shadow for tree pine
+    //
     pTree = g_EnttMgr.GetPrefab("treePine0_");
     shadSz = { 206,55 };
     shadScale = pTree->GetComponent<Transform>()->GetScale();
@@ -1820,7 +1821,9 @@ void CreatePrefabsTrees()
     pTree->GetComponent<Hierarchy>()->AddChild(pShadow);
     h->SetRelativePos({ 81, 450 });
 
+    //
     // shadow for tree oak1
+    //
     pTree = g_EnttMgr.GetPrefab("treeOak1_");
     shadSz = { 275,150 };
     shadScale = pTree->GetComponent<Transform>()->GetScale();

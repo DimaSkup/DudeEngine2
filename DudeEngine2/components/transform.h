@@ -49,8 +49,8 @@ public:
     Vec2i               GetLocalSize() const;
     int                 GetScale() const;
 
-    Rect                GetRect() const;
-    Recti               GetRecti() const;
+    Rect                GetRectW() const;
+    Recti               GetRectiW() const;
     Vec2i               GetWorldSize() const;
     Vec2                GetCenter() const;
 

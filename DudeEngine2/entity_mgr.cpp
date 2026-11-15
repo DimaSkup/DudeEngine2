@@ -341,6 +341,68 @@ void EntityMgr::Update(const float dt)
 }
 
 //---------------------------------------------------------
+// remove a single entity by input ID
+//---------------------------------------------------------
+void EntityMgr::RemoveEntt(const EntityID id)
+{
+    const index enttIdx = ids_.get_idx(id);
+
+    if (!ids_.is_valid_index(enttIdx) || ids_[enttIdx] != id)
+    {
+        LogErr(LOG, "no entt by id: %d", (int)id);
+        return;
+    }
+
+    Entity* pEntt = entities_[enttIdx];
+
+    //
+    // remove all the children of this entity
+    //
+    Hierarchy* h = pEntt->GetComponent<Hierarchy>();
+    if (h)
+    {
+        const EntityID parentId = h->GetParent();
+        if (parentId)
+        {
+            assert(HasEntt(parentId));
+            Entity* pParent = GetEntt(parentId);
+            Hierarchy* ph = pParent->GetComponent<Hierarchy>();
+            ph->RemoveChild(id);
+        }
+
+        // remove its children
+        const size_t numChildren = h->GetNumChildren();
+
+        if (numChildren != 0)
+        {
+            const EntityID* childrenIds = h->GetChildren();
+            assert(childrenIds);
+
+            // remove children by itself
+            for (size_t i = 0; i < numChildren; ++i)
+            {
+                Hierarchy* ch = GetEntt(childrenIds[i])->GetComponent<Hierarchy>();
+                ch->SetParent(0);
+                RemoveEntt(childrenIds[i]);
+            }
+        }
+    }
+
+    ids_.erase(enttIdx);
+    entities_.erase(enttIdx);
+
+    RemoveEnttFromLayer(pEntt, pEntt->GetLayer());
+
+    // release memory
+    pEntt->Shutdown();
+    SafeDelete(pEntt);
+
+    // check if we didn't fuck up
+    assert(HasEntt("player"));
+    assert(ids_.size() == entities_.size());
+}
+
+//---------------------------------------------------------
 // immediate removing of all the entities by input IDs
 //---------------------------------------------------------
 void EntityMgr::RemoveEntts(const EntityID* ids, const vsize count)
@@ -349,12 +411,7 @@ void EntityMgr::RemoveEntts(const EntityID* ids, const vsize count)
     assert(count > 0);
 
     for (index i = 0; i < count; ++i)
-    {
-        Entity* pEntt = GetEntt(ids[i]);
-
-        if (pEntt->GetId() != INVALID_ENTT_ID)
-            RemoveEntts(&pEntt, 1);
-    }
+        RemoveEntt(ids[i]);
 }
 
 //---------------------------------------------------------
@@ -365,68 +422,12 @@ void EntityMgr::RemoveEntts(Entity** enttsToRemove, const vsize count)
     assert(enttsToRemove);
     assert(count > 0);
 
-    // 1. remove entts from the main list 
     for (index i = 0; i < count; ++i)
     {
         Entity* pEntt = enttsToRemove[i];
         assert(pEntt);
-
-        RemoveEnttFromMainLists(pEntt->GetId());
-        
-        // remove its children as well (if it has any)
-        const Hierarchy* h = pEntt->GetComponent<Hierarchy>();
-        if (h)
-        {
-            const EntityID* childrenIds = h->GetChildren();
-            const size_t    numChildren = h->GetNumChildren();
-
-            // this entt has only parent, no children
-            if (numChildren == 0)
-                continue;
-
-            assert(childrenIds);
-
-            for (size_t childIdx = 0; childIdx < numChildren; ++childIdx)
-            {
-                Entity* pChild = GetEntt(childrenIds[childIdx]);
-                RemoveEntts(&pChild, 1);
-            }
-        }
+        RemoveEntt(pEntt->GetId());
     }
-
-    // 2. remove entts from the layers list
-    for (index i = 0; i < count; ++i)
-    {
-        Entity* pEntt = enttsToRemove[i];
-        RemoveEnttFromLayer(pEntt, pEntt->GetLayer());
-    }
-
-    // 3. and release memory
-    for (index i = 0; i < count; ++i)
-    {
-        Entity* pEntt = enttsToRemove[i];
-        pEntt->Shutdown();
-        SafeDelete(pEntt);
-    }
-
-    // check if we didn't fuck up
-    assert(ids_.size() == entities_.size());
-}
-
-//---------------------------------------------------------
-//---------------------------------------------------------
-void EntityMgr::RemoveEnttFromMainLists(const EntityID id)
-{
-    const index i = ids_.get_idx(id);
-
-    if (!ids_.is_valid_index(i) || ids_[i] != id)
-    {
-        LogErr(LOG, "no entt by id: %d", (int)id);
-        return;
-    }
-
-    ids_.erase(i);
-    entities_.erase(i);
 }
 
 //---------------------------------------------------------

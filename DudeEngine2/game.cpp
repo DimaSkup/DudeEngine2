@@ -76,6 +76,8 @@
 #include "lua_lib_text.h"
 
 
+#include "ui_ed_state.h"
+
 #include <imgui.h>
 
 #pragma warning (disable : 4996)
@@ -282,7 +284,7 @@ void Game::LoadLuaScripts()
             break;
 
         count = sscanf(buf, "%s", scriptFilename);
-        assert(count == 1 && "can't parse a string with script's filename");
+        assert(count == 1);
 
         LuaLoadScript(L, scriptFilename);
     }
@@ -431,18 +433,22 @@ bool IsCollide(Collider* c1, Collider* c2)
 
     if (type1 == COLLIDER_BOX)
     {
+        // box vs box
         if (type2 == COLLIDER_BOX)
             return CollisionRectiRecti(c1->GetBoxInWorld(), c2->GetBoxInWorld());
 
+        // box vs circle
         else if (type2 == COLLIDER_CIRCLE)
             return CollisionBoxCircle(c1->GetBoxInWorld(), c2->GetCircleInWorld());
     }
 
     else if (type1 == COLLIDER_CIRCLE)
     {
+        // circle vs circle
         if (type2 == COLLIDER_CIRCLE)
             return CollisionCircleCircle(c1->GetCircleInWorld(), c2->GetCircleInWorld());
 
+        // circle vs box
         else if (type2 == COLLIDER_BOX)
             return CollisionBoxCircle(c2->GetBoxInWorld(), c1->GetCircleInWorld());
     }
@@ -610,10 +616,8 @@ void Game::Render()
     {
         LuaCall(L, "RenderSceneUI");
     }
-
     
     g_Text.Render();
-
 
     if (!g_GameState.bGameMode)
     {
@@ -657,7 +661,7 @@ void Game::CreateLevel(const char* levelName)
     snprintf(levelDirPath_, sizeof(levelDirPath_), "%s%s/", PATH_LEVELS_DIR, levelName);
     if (!FileSys::CreateDir(levelDirPath_))
     {
-        LogErr(LOG, "can't create new a level: %s", levelName);
+        LogErr(LOG, "can't create new a dir for level: %s", levelName);
         return;
     }
 
@@ -854,9 +858,6 @@ void Game::LoadLevel(const char* levelName, const GameInit& gameInit)
     UpdateEditor(1.0f);
     CreatePrefabs();
 
-    // by default hide editor's cursor (a red square) 
-    GetEditor()->SetShowEditorCursor(false);
-
     // do some additional setup using scripts
     LuaCall(L, "OnInit");
 
@@ -970,7 +971,7 @@ void Game::FrustumCulling()
         {
             for (Entity* pEntt : g_EnttMgr.GetEnttsByLayer(layer))
             {
-                const Recti& r = pEntt->GetComponent<Transform>()->GetRecti();
+                const Recti r = pEntt->GetComponent<Transform>()->GetRectiW();
                 if (CollisionRectiRecti(camRect, r))
                     visEntts_[i].entts.push_back(pEntt);
             }
@@ -999,10 +1000,10 @@ void Game::GatherVisibleColliders()
     // gather entities with colliders
     for (const Entity* pEntt : visEntts_[LAYER_ENTITY].entts)
     {
-        if (!pEntt->HasComponent<Collider>())
-            continue;
-
         const Collider* c = pEntt->GetComponent<Collider>();
+
+        if (!c)
+            continue;
 
         if (!c->IsSolid())
             continue;
@@ -1033,13 +1034,13 @@ void Game::GatherVisibleColliders()
 void Game::UpdateCollision(const EntityID id)
 {
     Entity* pEntt = g_EnttMgr.GetEntt(id);
-
     assert(pEntt);
-    assert(pEntt->HasComponent<Transform>());
-    assert(pEntt->HasComponent<Collider>());
 
-    Transform*                t = pEntt->GetComponent<Transform>();
-    const Collider*        pCol = pEntt->GetComponent<Collider>();
+    Transform*         t = pEntt->GetComponent<Transform>();
+    const Collider* pCol = pEntt->GetComponent<Collider>();
+    assert(t);
+    assert(pCol);
+
     const eColliderType colType = pCol->GetType();
     Vec2 vel = { 0,0 };
 
@@ -1281,22 +1282,36 @@ void Game::UpdateEnemyEnttState(Entity* pEntt)
 }
 
 //---------------------------------------------------------
-// move selected entity in the editor using mouse
+// Desc:  move selected entities in the editor using mouse
+// Args:  newCenter - it will be a new center of a pivot entity (current mouse position)
+// NOTE:  all the other selected entity will be shifted by a delta 
+//        between pivot's old center and the new center
 //---------------------------------------------------------
-void Game::ChangeSelectedEnttPos(Vec2i center)
+void Game::ChangeSelectedEnttsPos(Vec2i newCenter)
 {
-    const EntityID id = GetEditor()->GetSelectedEnttId();
+    assert(GetEditor()->IsAnyEnttSelected());
 
-    // no entity is selected
-    if (id == INVALID_ENTT_ID)  
-        return;
+    const EntityID* ids = GetEditor()->GetSelectedEnttsIds();
+    const int pivotIdx  = GetEditor()->GetSelectedEnttsPivotIdx();
 
-    Transform* t = g_EnttMgr.GetEntt(id)->GetComponent<Transform>();
-    Vec2i     sz = t->GetWorldSize();
-    Vec2i offset = Vec2iSub(center, { sz.x >> 1, sz.y >> 1 });
+    const EntityID pivotId = ids[pivotIdx];
+    assert(pivotId != INVALID_ENTT_ID);
 
-    // setup position of the entt's top-left corner 
-    t->SetPos(ToVec2(offset));
+    // calculate offset
+    Transform* t = g_EnttMgr.GetEntt(pivotId)->GetComponent<Transform>();
+    const Vec2i    sz = t->GetWorldSize();
+    const Vec2 halfSz = { (float)sz.w * 0.5f, (float)sz.h * 0.5f };
+
+    const Vec2 oldPos = t->GetPos();
+    const Vec2 newPos = { newCenter.x - halfSz.w, newCenter.y - halfSz.h };
+    const Vec2 offset = Vec2Sub(newPos, oldPos);
+
+    // move each selected entity
+    for (int i = 0; i < GetEditor()->GetNumSelectedEntts(); ++i)
+    {
+        Entity* pEntt = g_EnttMgr.GetEntt(ids[i]);
+        pEntt->GetComponent<Transform>()->Translate(offset);
+    }
 }
 
 //---------------------------------------------------------
@@ -1511,7 +1526,7 @@ void Game::ProcessInputEditor()
                     {
                         // move the selected entity
                         if (g_GameState.bStickEnttToMouse)
-                            ChangeSelectedEnttPos(g_GameState.mousePosW);
+                            ChangeSelectedEnttsPos(g_GameState.mousePosW);
                         break;
                     }
                     case EDITOR_TILEMAP:
@@ -1549,7 +1564,7 @@ void Game::ProcessInputEditor()
 
                     case EDITOR_ENTITIES:   
                     {
-                        // stop moving a selected entity 
+                        // stop moving a selected entities
                         if (GetEditor()->IsAnyEnttSelected() && g_GameState.bStickEnttToMouse)
                         {
                             g_GameState.bStickEnttToMouse = false;
@@ -1559,7 +1574,18 @@ void Game::ProcessInputEditor()
                         // pick another entity
                         const eLayerType selectableLayer = GetEditor()->GetSelectableLayer();
                         const EntityID pickedId = PickEntt(g_GameState.mousePosW, selectableLayer);
-                        GetEditor()->SetSelectedEntt(pickedId);
+
+                        if (IsKeyPressed(KEY_LSHIFT))
+                        {
+                            if (pUiEditor_->IsEnttSelected(pickedId))
+                                pUiEditor_->DeselectEntt(pickedId);
+                            else
+                                pUiEditor_->PushSelectedEntt(pickedId);
+                        }
+                        else
+                        {
+                            GetEditor()->SetSelectedEntt(pickedId);
+                        }
                         
                         break;
                     }
@@ -1666,21 +1692,34 @@ void Game::ProcessInputEditor()
             // Ctrl + D: duplicate the active (selected) entity
             else if (IsKeyPressed(KEY_LCTRL) && (key == KEY_D && !bRepeat))
             {
-                if (!GetEditor()->IsAnyEnttSelected())
+                if (!pUiEditor_->IsAnyEnttSelected())
                     continue;
 
-                // prevent copying of the player
-                const EntityID id = GetEditor()->GetSelectedEnttId();
-                if (id == g_EnttMgr.GetPlayerId())
-                    continue;
-
-
-                const Entity* pEnttSrc = g_EnttMgr.GetEntt(id);
-                const Entity* pEntt = g_EnttMgr.Instantiate(pEnttSrc);
                 g_GameState.bStickEnttToMouse = true;
+               
+                const EntityID* ids = pUiEditor_->GetSelectedEnttsIds();
+                const int  numEntts = pUiEditor_->GetNumSelectedEntts();
+                const int  pivotIdx = pUiEditor_->GetSelectedEnttsPivotIdx();
+                int count = 0;
 
-                // set the new entity as picked
-                GetEditor()->SetSelectedEntt(pEntt->GetId());
+                EntityID newSelectedEntts[MAX_NUM_SELECTED_ENTTS];
+
+                for (int i = 0; i < numEntts; ++i)
+                {
+                    // prevent copying of the player
+                    if (ids[i] == g_EnttMgr.GetPlayerId())
+                        continue;
+
+                    const Entity* pEnttSrc = g_EnttMgr.GetEntt(ids[i]);
+                    const Entity* pEntt = g_EnttMgr.Instantiate(pEnttSrc);
+
+                    // will set these entities as selected
+                    newSelectedEntts[count++] = pEntt->GetId();
+                }
+
+                // select duplicated entities
+                pUiEditor_->SetSelectedEntts(newSelectedEntts, count);
+                pUiEditor_->SetPivot(newSelectedEntts[pivotIdx]);
             }
 
             else if (key == KEY_G && !bRepeat)
@@ -1692,43 +1731,52 @@ void Game::ProcessInputEditor()
 
             else if (key == KEY_H && !bRepeat)
             {
-                // hide the selected entity
+                // hide all the selected entities
                 if (!IsKeyPressed(KEY_LALT))
                 {
                     if (!GetEditor()->IsAnyEnttSelected())
                         continue;
 
-                    if (hiddenEntts_[ARRAY_SIZE(hiddenEntts_) - 1] != 0)
+                    if (hiddenEntts_[MAX_NUM_HIDDEN_ENTTS - 1] != 0)
                     {
-                        LogErr(LOG, "can't hide on more entity (limit: %d)", ARRAY_SIZE(hiddenEntts_));
+                        LogErr(LOG, "can't hide on more entity (limit: %d)", MAX_NUM_HIDDEN_ENTTS);
                         continue;
                     }
 
-                    const EntityID id = GetEditor()->GetSelectedEnttId();
-                    Entity* pEntt = g_EnttMgr.GetEntt(id);
+                    const EntityID* ids = GetEditor()->GetSelectedEnttsIds();
+                    const int numEntts = GetEditor()->GetNumSelectedEntts();
 
-                    Sprite* pSpr = pEntt->GetComponent<Sprite>();
-                    if (pSpr)
+                    for (int i = 0; i < numEntts; ++i)
+                    {
+                        Entity* pEntt = g_EnttMgr.GetEntt(ids[i]);
+                        Sprite* pSpr = pEntt->GetComponent<Sprite>();
+                        if (!pSpr)
+                            continue;
+
+                        // hide entt
                         pSpr->SetShow(false);
 
-                    GetEditor()->SetSelectedEntt(0);
-                    GetEditor()->SetShowEditorCursor(false);
-
-                    // push this entity into the hidden entities list
-                    for (size_t i = 0; i < ARRAY_SIZE(hiddenEntts_); ++i)
-                    {
-                        if (hiddenEntts_[i] == 0)
+                        // push this entity into the hidden entities list
+                        for (size_t i = 0; i < MAX_NUM_HIDDEN_ENTTS; ++i)
                         {
-                            hiddenEntts_[i] = pEntt->GetId();
-                            break;  // interrupt the for-loop
+                            if (hiddenEntts_[i] == 0)
+                            {
+                                hiddenEntts_[i] = pEntt->GetId();
+                                break;  // interrupt the for-loop
+                            }
                         }
                     }
+
+                    // deselect all the selected entities
+                    GetEditor()->SetSelectedEntt(0);
+
+                    g_GameState.bStickEnttToMouse = false;
                 }
 
                 // show all the hidden entities
                 else
                 {
-                    for (size_t i = 0; i < ARRAY_SIZE(hiddenEntts_); ++i)
+                    for (size_t i = 0; i < MAX_NUM_HIDDEN_ENTTS; ++i)
                     {
                         if (hiddenEntts_[i] == 0)
                             break;  // interrupt the for-loop
@@ -1756,12 +1804,17 @@ void Game::ProcessInputEditor()
                 if (!GetEditor()->IsAnyEnttSelected())
                     continue;
 
-                // remove currently selected entity
-                const EntityID id = GetEditor()->GetSelectedEnttId();
-                g_EnttMgr.SetToRemove(g_EnttMgr.GetEntt(id));
+                // push each selected entity for removing
+                const EntityID* ids = GetEditor()->GetSelectedEnttsIds();
+                const int numEntts = GetEditor()->GetNumSelectedEntts();
 
+                for (int i = 0; i < numEntts; ++i)
+                    g_EnttMgr.SetToRemove(g_EnttMgr.GetEntt(ids[i]));
+
+                // deselect all the selected entities
                 GetEditor()->SetSelectedEntt(0);
             }
+
             // make the world visually smaller
             else if (IsKeyPressed(KEY_LALT))
             {
@@ -1805,14 +1858,6 @@ void DrawRenderItems(const cvector<RenderItem>& items)
 
         g_Render.DrawRect(pTex, it.srcRect, it.dstRect, it.color, it.flipMode, pCenter, angle);
     }
-}
-
-//---------------------------------------------------------
-// convert RGBA color into ABGR
-//---------------------------------------------------------
-uint32 RGBAtoABGR(uint8 r, uint8 g, uint8 b, uint8 a)
-{
-    return (a << 24) | (b << 16) | (g << 8) | r;
 }
 
 //---------------------------------------------------------
@@ -1979,7 +2024,6 @@ EntityID GetPickedEnttId(Entity* const* entities,
     return pickedEnttId;
 }
 
-
 //---------------------------------------------------------
 // Desc:  change selection of entity on the scene (picking)
 // Args:  posW   - position in world to test for picking
@@ -1996,10 +2040,7 @@ EntityID Game::PickEntt(const Vec2i posW, const eLayerType layer)
     //
     // pick a scene object, UI element, etc.
     //
-    Entity* pCursor = GetEditor()->GetCursor();
-    Entity*    pFog = g_EnttMgr.GetEntt(fogEnttId_);
-
-    assert(pCursor);
+    Entity* pFog = g_EnttMgr.GetEntt(fogEnttId_);
     assert(pFog);
 
     //
@@ -2015,7 +2056,7 @@ EntityID Game::PickEntt(const Vec2i posW, const eLayerType layer)
             continue;
 
         // and prevent selection of some entities
-        if (pEntt == pCursor || pEntt == pFog)
+        if (pEntt == pFog)
             continue;
 
         // prevent selection of the hidden entity
@@ -2033,7 +2074,7 @@ EntityID Game::PickEntt(const Vec2i posW, const eLayerType layer)
         // test picking
         const Transform* t = pEntt->GetComponent<Transform>();
 
-        if (!CollisionRectPoint(t->GetRecti(), posW))
+        if (!CollisionRectPoint(t->GetRectiW(), posW))
             continue;
         
         entities[numEntts] = pEntt;
@@ -2047,7 +2088,9 @@ EntityID Game::PickEntt(const Vec2i posW, const eLayerType layer)
     if (numEntts == 1)
         return entities[0]->GetId();
 
+    //
     // PICKING: narrow phase (get exact picked entity)
+    //
     return GetPickedEnttId(entities, numEntts, ToVec2(posW));
 }
 
@@ -2087,15 +2130,6 @@ void Game::UpdateEditor(const float dt)
         UpdateFog();
 
     HandleCameraMovement();
-
-    // update position of the "editor cursor" (to follow entity that moves)
-    if (GetEditor()->IsAnyEnttSelected())
-    {
-        const EntityID   id = GetEditor()->GetSelectedEnttId();
-        const Entity* pEntt = g_EnttMgr.GetEntt(id);
-        const Vec2      pos = pEntt->GetComponent<Transform>()->GetPos();
-        GetEditor()->SetEditorCursorPos(pos);
-    }
 }
 
 //---------------------------------------------------------
@@ -2115,7 +2149,7 @@ void Game::UpdateFog()
     const Vec2    fPlayerPos = pPlayerTrans->GetCenter();
 
     // do hacky correction of the fog position if we just turned on the fog 
-    if (!CollisionRectiRecti(pFogTrans->GetRecti(), pPlayerTrans->GetRecti()))
+    if (!CollisionRectiRecti(pFogTrans->GetRectiW(), pPlayerTrans->GetRectiW()))
     {
         pFogTrans->SetPos(fPlayerPos);
     }
@@ -2206,7 +2240,6 @@ void Game::RenderFogOverScene()
     const float  angle   = 0.0f;
 
     SetTextureBlendMode(pTex, BLENDMODE_BLEND);
-    SetTextureAlphaMod(pTex, 255);
 
     // render 4 fog rectangles around the player
     for (int i = 0; i < NUM_FOG_RECTS; ++i)
@@ -2225,21 +2258,28 @@ void Game::PushVisibleEnttsToRender()
         const eLayerType layer = eLayerType(i);
 
         if (layer == LAYER_TILEMAP)
+        {
             for (Entity* pEntt : visEntts_[LAYER_TILEMAP].entts)
             {
                 pEntt->GetComponent<Tile>()->Render();
             }
+        }
 
         else
+        {
             for (Entity* pEntt : visEntts_[layer].entts)
             {
                 Sprite* pSpr = pEntt->GetComponent<Sprite>();
                 if (pSpr)
                     pSpr->Render();
             }
+        }
     }
 }
 
+//---------------------------------------------------------
+// render all the visible entities on the scene
+//---------------------------------------------------------
 void Game::RenderScene()
 {
     if (!g_EnttMgr.HasEntts())
@@ -2249,7 +2289,6 @@ void Game::RenderScene()
     SortRenderListItemsByY(LAYER_ENTITY);
     SortRenderListItemsByZindex(LAYER_GND_DECAL);
     SortRenderListItemsByZindex(LAYER_UI);
-
 
 
     // render map tiles (ground/water by itself)
@@ -2272,14 +2311,12 @@ void Game::RenderScene()
     }
 
     // if we want to render editor's cursor (only for editor mode)
-    if (!g_GameState.bGameMode && GetEditor()->IsShowEdCursor())
+    if (!g_GameState.bGameMode && GetEditor()->IsAnyEnttSelected())
     {
-
-        Entity* pCursor = GetEditor()->GetCursor();
-        assert(pCursor && pCursor->HasComponent<Sprite>());
-        pCursor->GetComponent<Sprite>()->Render();           // push cursor into the render list
-
-        DrawRenderItems(g_RenderLists[LAYER_UI].items);
+        dbgRender_.RenderEditorSelectedEnttsCursors(
+            GetEditor()->GetSelectedEnttsIds(),
+            GetEditor()->GetNumSelectedEntts(),
+            GetEditor()->GetSelectedEnttsPivotIdx());
     }
 
     // render game UI elements
@@ -2410,11 +2447,7 @@ void Game::HandleCameraMovement()
 //---------------------------------------------------------
 void Game::UpdateWorldSize()
 {
-    if (!pMap_)
-    {
-        LogErr(LOG, "init the map first!");
-        return;
-    }
+    assert(pMap_);
     g_GameState.iWorldSize = pMap_->GetMapSize();
     g_GameState.fWorldSize = ToVec2(g_GameState.iWorldSize);
 }
@@ -2432,7 +2465,7 @@ void Game::LoadLevelMetadata(const char* filepath, char(*outMapPath)[128])
     FILE* fp = fopen(filepath, "r");
     if (!fp)
     {
-        LogErr(LOG, "can't open level file: %s", filepath);
+        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
         return;
     }
 
@@ -2474,9 +2507,7 @@ void Game::LoadLevelSandbox(const GameInit& gameInit)
     CreatePlayer();
     CreateFog();
 
-    Entity* pPlayer = g_EnttMgr.GetEntt("player");
-    assert(pPlayer);
-    playerId_ = pPlayer->GetId();
+    playerId_ = g_EnttMgr.GetPlayerId();
 
     UpdateEditor(1.0f);
     CreatePrefabs();
@@ -2490,9 +2521,6 @@ void Game::LoadLevelSandbox(const GameInit& gameInit)
     g_Text.InitFont(FONT_TYPE_DEBUG, dbgFontTexId,  gameInit.dbgFontDataPath);
     g_Text.InitFont(FONT_TYPE_GAME,  gameFontTexId, gameInit.gameFontDataPath);
     g_Text.SetFontType(FONT_TYPE_GAME);
-
-    // by default hide editor's cursor (a red square) 
-    GetEditor()->SetShowEditorCursor(false);
 }
 
 //---------------------------------------------------------
@@ -2517,7 +2545,7 @@ void Game::CreateFog()
     Sprite& spr = pFog->AddComponent<Sprite>(texId, bFixedOnScreen);
 
     spr.SetColor(255, 255, 255, 100);
-    spr.SetShow(false);
+    spr.SetShow(true);
 }
 
 //---------------------------------------------------------
@@ -2561,8 +2589,8 @@ void Game::CreatePrefabs()
 {
     CreateAllPrefabs();
 
-    CreatePrefabTeleport(eventMgr_.GetEventIdByName("teleport_dungeon"), "dungeon");
-    CreatePrefabTeleport(eventMgr_.GetEventIdByName("teleport_meadows"), "meadows");
+    CreatePrefabTeleport(eventMgr_.GetEventIdByName("teleport_dungeon"),   "dungeon");
+    CreatePrefabTeleport(eventMgr_.GetEventIdByName("teleport_meadows"),   "meadows");
     CreatePrefabTeleport(eventMgr_.GetEventIdByName("teleport_graveyard"), "graveyard");
 }
 
@@ -2572,9 +2600,9 @@ void Game::CreatePrefabs()
 void Game::SaveLevelMetadata(const char* filepath)
 {
     assert(filepath && filepath[0] != '\0');
-
+    
     char mapPath[128];
-    snprintf(mapPath, sizeof(mapPath), "%s%s.map", pathToMapsDir, GetMap()->GetMapName());
+    snprintf(mapPath, sizeof(mapPath), "%s%s.map", pathToMapsDir, pMap_->GetMapName());
 
     FILE* fp = fopen(filepath, "w");
     if (!fp)
@@ -2598,7 +2626,6 @@ void Game::SaveLevelMetadata(const char* filepath)
 void Game::ToggleGameMode()
 {
     LogDbg(LOG, "switch to game mode");
-    GetEditor()->SetShowEditorCursor(false);
     g_Render.SetFullscreen(true);
     g_Render.ShowSysCursor(false);
 
@@ -2614,7 +2641,6 @@ void Game::ToggleGameMode()
 void Game::ToggleEditorMode()
 {
     LogDbg(LOG, "switch to editor mode");
-    GetEditor()->SetShowEditorCursor(true);
     g_Render.SetFullscreen(false);
     g_Render.ShowSysCursor(true);
 
@@ -2630,7 +2656,6 @@ void Game::ToggleConsole()
 {
     g_GameState.bUseConsole = !g_GameState.bUseConsole;
 }
-
 
 //---------------------------------------------------------
 
@@ -2763,16 +2788,17 @@ void Game::TriggerVisibleTriggers()
     // iterate through all the visible triggers
     for (EntityID trigId : visTriggers_)
     {
-        Entity* pTrigEntt = g_EnttMgr.GetEntt(trigId);
-        assert(pTrigEntt->HasComponent<Trigger>());
-        assert(pTrigEntt->HasComponent<Collider>());
-        
-        Trigger* pTrig = pTrigEntt->GetComponent<Trigger>();
+        Entity*   pTrigEntt = g_EnttMgr.GetEntt(trigId);
+        Trigger*      pTrig = pTrigEntt->GetComponent<Trigger>();
+        Collider* pCollider = pTrigEntt->GetComponent<Collider>();
+        assert(pTrig);
+        assert(pCollider);
+
         eTriggerType  type = pTrig->GetType();
         eTriggerState state = pTrig->GetState();
 
         // check collision against the player
-        const bool bCollide = IsCollide(pTrigEntt->GetComponent<Collider>(), pPlayerCollider);
+        const bool bCollide = IsCollide(pCollider, pPlayerCollider);
 
         // set that this trigger is triggered by the entity
         EventData eventData;

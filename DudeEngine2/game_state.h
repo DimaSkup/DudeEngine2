@@ -45,8 +45,6 @@ struct GameState
 
     Vec2i    mousePos;          // mouse cursor position on the screen
     Vec2i    mousePosW;         // mouse cursor position in the game world
-    //Vec2i    mouseLeftClickPos;
-    //Vec2i    mouseWheelClickPos;
 
     Vec2i    iWorldSize;
     Vec2     fWorldSize;
@@ -69,7 +67,7 @@ struct GameState
     bool     bShowDebugInfo;            
     bool     bGameMode;                 // to switch between editor/game mode
     bool     bUseConsole;               // turn on/off the console
-    bool     bStickEnttToMouse;         // a selected entity is stick to the mouse cursor
+    bool     bStickEnttToMouse;         // selected entities (actually pivot) are stick to the mouse cursor
 
     bool     bPlayerInvisibleToEnemy;
     bool     bPlayerImmortal;

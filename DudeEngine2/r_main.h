@@ -16,6 +16,7 @@
 #define R_MAIN_H
 
 #include "types.h"
+#include "color.h"
 #include "vec.h"
 #include "texture.h"
 #include <SDL.h>
@@ -63,7 +64,9 @@ public:
                    
     void           DrawFillRect(const Recti& rect);
     void           DrawFillRect(int x0, int y0, int x1, int y1);
+
     void           DrawRect(int x0, int y0, int x1, int y1);
+    void           DrawRectEx(int x0, int y0, int x1, int y1, const Color& c, const int borderWidth);
                    
     void           DrawPixel(int x, int y);
     void           DrawLine(int x1, int y1, int x2, int y2);

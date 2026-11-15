@@ -43,41 +43,29 @@ UI_FacadeEngine::UI_FacadeEngine(Game* pGame) :
 }
 
 //---------------------------------------------------------
-// handle selection (picking) of entity by ID
+// handle selection (picking) of single entity by ID;
+// and clear all the prev selections
 //---------------------------------------------------------
 void UI_FacadeEngine::SelectEntt(const EntityID id)
 {
-    g_EditorState.selectedEnttId = id;
-
-    // if we deselect 
-    if (id == INVALID_ENTT_ID)
-    {
-        ShowEditorCursor(false);
-        return;
-    }
-
-    // transform the "outliner" (red rectangle) to highlight the selected entity
-    Vec2 pos = { 0,0 };
-    Vec2i localSz = { 0,0 };
-    int scale = 0;
-
-    GetEnttTransform(id, pos, localSz, scale);
-    UpdateEditorCursorTransform(pos, localSz, scale);
-
-    ShowEditorCursor(g_EditorState.bShowEditorCursor);
+    SelectEntts(&id, 1);
 }
 
 //---------------------------------------------------------
-// show/hide cursor in the editor (red square) used to highlight current selection
+// handle selection (picking) of multiple entities
+// and clear all the prev selections;
 //---------------------------------------------------------
-void UI_FacadeEngine::ShowEditorCursor(const bool showHide)
+void UI_FacadeEngine::SelectEntts(const EntityID* ids, const int count)
 {
-    if (!g_EnttMgr.HasEntt("editor_cursor"))
-        return;
+    assert(ids);
+    assert(count > 0 && count <= MAX_NUM_SELECTED_ENTTS);
 
-    Sprite* pSpr = GetEditorCursor()->GetComponent<Sprite>();
-    assert(pSpr && "your editor cursor must have a Sprite component!");
-    pSpr->SetShow(showHide);
+    memset(g_EditorState.selectedEnttsIds, 0, sizeof(g_EditorState.selectedEnttsIds));
+    
+    for (int i = 0; i < count; ++i)
+        g_EditorState.selectedEnttsIds[i] = ids[i];
+
+    g_EditorState.selectedEnttsPivotIdx = 0;
 }
 
 //---------------------------------------------------------
@@ -146,31 +134,6 @@ const cvector<EventID>& UI_FacadeEngine::GetAllEventsIds() const
 const cvector<EventName>& UI_FacadeEngine::GetAllEventsNames() const
 {
     return pGame_->GetEventMgr()->GetEventsNames();
-}
-
-//---------------------------------------------------------
-// get a ptr to "editor cursor" (a red square used for selection highlighting)
-//---------------------------------------------------------
-Entity* UI_FacadeEngine::GetEditorCursor()
-{
-    return g_EnttMgr.GetEntt("editor_cursor");
-}
-
-//---------------------------------------------------------
-// Desc:  when we transform a selected entity (in editor) 
-//        we also have to update the editor's cursor as well
-//---------------------------------------------------------
-void UI_FacadeEngine::UpdateEditorCursorTransform(
-    const Vec2 pos,
-    const Vec2i localSize,
-    const int scale)
-{
-    Entity* pCursor = GetEditorCursor();
-    assert(pCursor);
-
-    SetEnttPos      (pCursor->GetId(), pos);
-    SetEnttLocalSize(pCursor->GetId(), localSize);
-    SetEnttScale    (pCursor->GetId(), scale);
 }
 
 //---------------------------------------------------------

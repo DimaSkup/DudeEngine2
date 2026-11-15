@@ -16,6 +16,7 @@
 #define SPRITE_COMPONENT_H
 
 #include "../types.h"
+#include "../color.h"
 #include "../r_list.h"        // render list
 #include "component.h"
 #include "transform.h"        // component

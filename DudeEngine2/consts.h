@@ -29,6 +29,8 @@ constexpr int MAX_LEN_EVENT_LISTENER_NAME = 32;
 constexpr int MAX_LEN_WEAPON_NAME         = 32;
 constexpr int MAX_CHILD_ENTTS             = 4;      // is used in the Hierarchy component 
 constexpr int MAX_LEN_GAME_LVL_NAME       = 32;
+constexpr int MAX_NUM_SELECTED_ENTTS      = 16;     // max number of entities which can be selected at the same time in the editor
+constexpr int MAX_NUM_HIDDEN_ENTTS        = 16;
 
 constexpr int NUM_ALL_WEAPONS = 8;          // limit for number of all the weapons
 
@@ -40,6 +42,8 @@ constexpr int INVALID_ENTT_ID = 0;
 constexpr int INVALID_EVENT_ID = 0;
 constexpr int INVALID_ANIM_ID = 0;
 constexpr int INVALID_SOUND_ID = 0;
+
+
 
 #define ENGINE_NAME "DudeEngine2\\"
 #define DEFAULT_LOCALE "ua"

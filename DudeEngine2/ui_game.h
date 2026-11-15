@@ -17,6 +17,7 @@
 
 #include "rect.h"
 #include "types.h"
+#include "color.h"
 
 //---------------------------------------------------------
 // forward declaration (pointer use only)

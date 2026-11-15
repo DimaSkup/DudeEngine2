@@ -1,6 +1,7 @@
 #include "ui_noise_gen.h"
 #include "noise.h"
 #include "types.h"
+#include "color.h"
 #include "cvector.h"
 #include "texture.h"
 #include "log.h"

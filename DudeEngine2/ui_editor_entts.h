@@ -38,10 +38,10 @@ public:
     void RenderEnttData();
 
 private:
-    void PrintEnttInfo();
+    void PrintEnttInfo(const EntityID id);
+    void DrawWndAddComponent(const EntityID id);
 
     void DrawWndSelectPrefab(Vec2 startPos);
-    void DrawWndAddComponent();
     bool DrawDropdownSelectTriggerEvent(const char* label,
                                         const char* comboId,
                                         EventID& currEventId);

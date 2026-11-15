@@ -1,5 +1,21 @@
+/**********************************************************************************\
+
+    ******    **    **  ******    ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    ******     ******   ******    ********
+
+    Filename:   r_debug.cpp
+    Desc:       all the stuff for debug rendering: 
+                visualize colliders, triggers, show runtime info, etc.
+    Created:    DimaSkup
+\**********************************************************************************/
 #include "r_debug.h"
 #include "entity.h"
+#include "color.h"
 #include "vec.h"
 #include "r_main.h"
 #include "game_state.h"
@@ -45,6 +61,46 @@ void DbgRender::Render(
     // text info
     if (g_GameState.bShowDebugInfo)
         RenderDbgInfo();
+}
+
+//---------------------------------------------------------
+// render "cursors" to highlight selected entities in the editor;
+// each cursor is just a rectangle around a selected entity
+//---------------------------------------------------------
+void DbgRender::RenderEditorSelectedEnttsCursors(
+    const EntityID* enttsIds,
+    const int numEntts,
+    const int pivotEnttIdx)
+{
+    assert(enttsIds);
+    assert(numEntts > 0);
+    assert(pivotEnttIdx < numEntts);
+
+    // correction of positioning
+    const Vec2i offset = { -g_GameState.camPos.x, -g_GameState.camPos.y };
+
+    // setup cursors params
+    const Color orange = U32toRGBA(0xFF0080FF);    // orange
+    const Color red    = U32toRGBA(0xFF0000FF);    // red
+    const int borderWidth = 5;
+
+    for (int i = 0; i < numEntts; ++i)
+    {
+        const Entity* pEntt = g_EnttMgr.GetEntt(enttsIds[i]);
+        const Recti    rect = pEntt->GetComponent<Transform>()->GetRectiW();
+
+        // endpoints (already screen coords)
+        const int l = rect.x0 + offset.x;
+        const int r = rect.x1 + offset.x;
+        const int t = rect.y0 + offset.y;
+        const int b = rect.y1 + offset.y;
+
+        // pivot's cursor is orange
+        if (pivotEnttIdx == i)
+            g_Render.DrawRectEx(l, t, r, b, orange, borderWidth);
+        else
+            g_Render.DrawRectEx(l, t, r, b, red, borderWidth);
+    }
 }
 
 //---------------------------------------------------------

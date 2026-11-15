@@ -229,6 +229,7 @@
     <ClInclude Include="asset_mgr.h" />
     <ClInclude Include="circle.h" />
     <ClInclude Include="collision.h" />
+    <ClInclude Include="color.h" />
     <ClInclude Include="components\collider.h" />
     <ClInclude Include="components\component.h" />
     <ClInclude Include="components\damage.h" />

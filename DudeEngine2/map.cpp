@@ -322,7 +322,7 @@ void Map::SaveMapAs(const char* filepath)
     fclose(fp);
     LogMsg(LOG, "map is saved into file: %s", filepath);
 
-    LoadMap(filepath);
+    //LoadMap(filepath);
 }
 
 //---------------------------------------------------------

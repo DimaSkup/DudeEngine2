@@ -129,7 +129,7 @@ private:
     void ProcessInputConsole();
 
     EntityID PickEntt(const Vec2i worldPos, const eLayerType layer);
-    void ChangeSelectedEnttPos(Vec2i center);
+    void ChangeSelectedEnttsPos(Vec2i center);
 
     void ToggleGameMode();
     void ToggleEditorMode();
@@ -204,7 +204,7 @@ private:
 
     // we can hide an entity when select it and press H;
     // to show back all the hidden entts we need to press Alt+H;
-    EntityID hiddenEntts_[6];
+    EntityID hiddenEntts_[MAX_NUM_HIDDEN_ENTTS];
 
     int ticksPrevFrame_;
     char levelDirPath_[64];

@@ -51,49 +51,50 @@ public:
     UI_Editor();
     ~UI_Editor();
 
-    void          Render(Texture* pSceneViewport);
-    void          RenderViewport(Texture* pSceneViewport);
-    void          RenderEdPanels();
+    void            Render(Texture* pSceneViewport);
+    void            RenderViewport(Texture* pSceneViewport);
+    void            RenderEdPanels();
                   
-    bool          IsShowEdCursor() const;
-    eLayerType    GetSelectableLayer() const;
-                  
-    void          SetSelectedEntt(const EntityID id);
-    void          SetShowEditorCursor(bool showHide);
+    void            SetSelectedEntt(const EntityID id);
+    void            SetSelectedEntts(const EntityID* ids, const int count);
+    void            SetPivot(const EntityID id);
+    void            PushSelectedEntt(const EntityID id);
+    void            DeselectEntt(const EntityID id);
+    bool            IsEnttSelected(const EntityID id) const;
+    bool            IsAnyEnttSelected() const;
+    const EntityID* GetSelectedEnttsIds() const;
+    int             GetNumSelectedEntts() const;
+    int             GetSelectedEnttsPivotIdx() const;
 
-    bool          IsAnyEnttSelected() const;
-    EntityID      GetSelectedEnttId() const;
-    const Entity* GetSelectedPrefab() const;
+    const Entity*   GetSelectedPrefab() const;
+    eLayerType      GetSelectableLayer() const;
 
-    Entity*       GetCursor();
-    void          SetEditorCursorPos(Vec2 p);
-    void          SetEditorCursorPos(int px, int py);
-    void          ModifyMapTile(Vec2i mouseWorldPos);
+    void            ModifyMapTile(Vec2i mouseWorldPos);
 
-    eEditorType   GetActiveEditor() const;
-    void          SetGrabbingEntt(const bool onOff);
+    eEditorType     GetActiveEditor() const;
+    void            SetGrabbingEntt(const bool onOff);
 
-    bool          IsSceneViewportHovered() const;
-    void          ToggleCameraNoClip() const;
-    bool          IsCameraNoClip() const;
-
-    bool          IsAnyModalWndOpened() const;
+    bool            IsSceneViewportHovered() const;
+    void            ToggleCameraNoClip() const;
+    bool            IsCameraNoClip() const;
+                    
+    bool            IsAnyModalWndOpened() const;
 
 private:
-    void          DrawDebugEd();
-                  
-    void          DrawModalWndCreateLevel();
-    void          DrawModalWndLoadLevel();
-                  
-    void          DrawCommonInfo();
-    void          DrawPlayerInfo();
-    void          DrawFogControl();
-    void          DrawCameraControl();
-    void          DrawRenderingControl();
-    void          DrawLocalesControl();
-                  
-    void          DrawEnttsSceneHierarchy();
-    void          DrawEnttsSelectableList(Entity** entts, const uint numEntts);
+    void            DrawDebugEd();
+                    
+    void            DrawModalWndCreateLevel();
+    void            DrawModalWndLoadLevel();
+                    
+    void            DrawCommonInfo();
+    void            DrawPlayerInfo();
+    void            DrawFogControl();
+    void            DrawCameraControl();
+    void            DrawRenderingControl();
+    void            DrawLocalesControl();
+                    
+    void            DrawEnttsSceneHierarchy();
+    void            DrawEnttsSelectableList(Entity** entts, const uint numEntts);
 
 private:
     UI_EditorTilemap* pTilemapEd_;

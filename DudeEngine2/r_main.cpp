@@ -418,7 +418,7 @@ void CRender::DrawLine(int x1, int y1, int x2, int y2)
 
 //---------------------------------------------------------
 // draw a rectangle with min point (x0,y0) and max point (x1,y1);
-// setup its color using SetDrawColor()
+// to setup its color you should manually call CRender::SetDrawColor();
 //---------------------------------------------------------
 void CRender::DrawRect(int x0, int y0, int x1, int y1)
 {
@@ -429,9 +429,21 @@ void CRender::DrawRect(int x0, int y0, int x1, int y1)
 }
 
 //---------------------------------------------------------
+// draw a rectangle with min point (x0,y0) and max point (x1,y1);
+//---------------------------------------------------------
+void CRender::DrawRectEx(int x0, int y0, int x1, int y1, const Color& c, const int borderWidth)
+{
+    g_Render.SetDrawColor(c.r, c.g, c.b, c.a);
+    g_Render.DrawLine(x0, y0, x1, y0);   // upper horizontal
+    g_Render.DrawLine(x1, y0, x1, y1);   // right vertical
+    g_Render.DrawLine(x0, y1, x1, y1);   // bottom horizontal
+    g_Render.DrawLine(x0, y0, x0, y1);   // left vertical
+}
+
+//---------------------------------------------------------
 // Desc:  draw textured rectangle onto the screen
-// Args:  srcRect - params of the original texture (pos + size)
-//        dstRect - params where to render this texture (pos + size)
+// Args:  src - params of the original texture (pos + size)
+//        dst - params where to render this texture (pos + size)
 //        center  - rotation center (can be NULL)
 //        angle   - rotation angle
 //---------------------------------------------------------

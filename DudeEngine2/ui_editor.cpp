@@ -24,6 +24,7 @@
 #include "texture.h"
 #include "collision.h"
 #include "file_sys.h"
+#include "color.h"
 
 #include "ui_ed_state.h"
 
@@ -39,7 +40,6 @@ UI_Editor::UI_Editor()
 {
     memset(&g_EditorState, 0, sizeof(g_EditorState));
 
-    g_EditorState.bShowEditorCursor = true;
     g_EditorState.bGrabbingEntt     = false;
     g_EditorState.bNoClipMode       = false;
 
@@ -108,42 +108,42 @@ void UI_Editor::RenderEdPanels()
     {
         if (ImGui::BeginTabItem("Scene"))
         {
-            g_EditorState.activeEditor = EDITOR_SCENE;
+            g_EditorState.activeEditorType = EDITOR_SCENE;
             DrawEnttsSceneHierarchy();
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Debug"))
         {
-            g_EditorState.activeEditor = EDITOR_DEBUG;
+            g_EditorState.activeEditorType = EDITOR_DEBUG;
             DrawDebugEd();
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Tilemap"))
         {
-            g_EditorState.activeEditor = EDITOR_TILEMAP;
+            g_EditorState.activeEditorType = EDITOR_TILEMAP;
             pTilemapEd_->Render();
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Prefabs"))
         {
-            g_EditorState.activeEditor = EDITOR_PREFABS;
+            g_EditorState.activeEditorType = EDITOR_PREFABS;
             pEnttsEd_->RenderPrefabs();
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Entity"))
         {
-            g_EditorState.activeEditor = EDITOR_ENTITIES;
+            g_EditorState.activeEditorType = EDITOR_ENTITIES;
             pEnttsEd_->RenderEnttData();
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Noise"))
         {
-            g_EditorState.activeEditor = EDITOR_NOISE;
+            g_EditorState.activeEditorType = EDITOR_NOISE;
             pNoiseGen_->Draw();
             ImGui::EndTabItem();
         }
@@ -184,19 +184,121 @@ void UI_Editor::DrawDebugEd()
 }
 
 //---------------------------------------------------------
-// enable/disable rendering of the editor cursor (a red box for selection highlighting)
-//---------------------------------------------------------
-void UI_Editor::SetShowEditorCursor(bool showHide)
-{
-    g_pFacadeEngine->ShowEditorCursor(showHide);
-}
-
-//---------------------------------------------------------
-// change editor's selection of entity 
+// 1. deselect all the prev selected entities;
+// 2. select only a single entity / multiple entities by input ID;
+// 
+// NOTE: pass 0 to just DESELECT all the currently selected entities;
 //---------------------------------------------------------
 void UI_Editor::SetSelectedEntt(const EntityID id)
 {
     g_pFacadeEngine->SelectEntt(id);
+}
+
+void UI_Editor::SetSelectedEntts(const EntityID* ids, const int count)
+{
+    g_pFacadeEngine->SelectEntts(ids, count);
+}
+
+//---------------------------------------------------------
+// setup a pivot entity for the set of all the currently selected entities;
+// (if this entity haven't been selected before we select it and then set as a pivot)
+//---------------------------------------------------------
+void UI_Editor::SetPivot(const EntityID id)
+{
+    if (!IsEnttSelected(id))
+    {
+        PushSelectedEntt(id);
+        return;
+    }
+
+    EntityID* ids = g_EditorState.selectedEnttsIds;
+
+    for (int i = 0; i < MAX_NUM_SELECTED_ENTTS; ++i)
+    {
+        if (ids[i] == id)
+        {
+            g_EditorState.selectedEnttsPivotIdx = i;
+            return;
+        }
+    }
+
+    LogErr(LOG, "failed to set a pivot (%d)", id);
+}
+
+//---------------------------------------------------------
+// push another selected entity, this entity becames a pivot (active)
+//---------------------------------------------------------
+void UI_Editor::PushSelectedEntt(const EntityID id)
+{
+    EntityID* ids = g_EditorState.selectedEnttsIds;
+
+    
+    for (int i = 0; i < MAX_NUM_SELECTED_ENTTS; ++i)
+    {
+        // this entity is already selected
+        if (ids[i] == id)
+            return;
+
+        // we have a free space for input ID
+        if (ids[i] == 0)
+        {
+            ids[i] = id;
+            g_EditorState.selectedEnttsPivotIdx = (uint8)i;
+            return;
+        }
+    }
+
+    LogErr(LOG, "no free place for ID: already overcome the limit of %d selected entities", MAX_NUM_SELECTED_ENTTS);
+}
+
+//---------------------------------------------------------
+// deselect entity by input ID
+//---------------------------------------------------------
+void UI_Editor::DeselectEntt(const EntityID id)
+{
+    EntityID* ids = g_EditorState.selectedEnttsIds;
+    int idx = 0;
+
+    // find idx of entt ID
+    for (int i = 0; i < MAX_NUM_SELECTED_ENTTS; ++i)
+    {
+        if (ids[i] == id)
+        {
+            idx = i;
+
+            if (idx == g_EditorState.selectedEnttsPivotIdx)
+                g_EditorState.selectedEnttsPivotIdx = 0;
+
+            else if (idx < g_EditorState.selectedEnttsPivotIdx)
+                g_EditorState.selectedEnttsPivotIdx--;
+
+            break;  // interrupt the for-loop
+        }
+    }
+
+    // shift left all the rest ids
+    for (; idx < MAX_NUM_SELECTED_ENTTS - 1; ++idx)
+    {
+        ids[idx] = ids[idx + 1];
+    }
+
+    ids[MAX_NUM_SELECTED_ENTTS - 1] = 0;
+}
+
+//---------------------------------------------------------
+// is entity by input ID currently selected (picked) in the editor?
+//---------------------------------------------------------
+bool UI_Editor::IsEnttSelected(const EntityID id) const
+{
+    EntityID* ids = g_EditorState.selectedEnttsIds;
+
+    for (int i = 0; i < MAX_NUM_SELECTED_ENTTS; ++i)
+    {
+        if (ids[i] == id)
+            return true;
+    }
+
+    return false;
 }
 
 //---------------------------------------------------------
@@ -204,16 +306,37 @@ void UI_Editor::SetSelectedEntt(const EntityID id)
 //---------------------------------------------------------
 bool UI_Editor::IsAnyEnttSelected() const
 {
-    return g_EditorState.selectedEnttId != INVALID_ENTT_ID;
+    return g_EditorState.selectedEnttsIds[0] != INVALID_ENTT_ID;
 }
 
 //---------------------------------------------------------
-// Desc:  get an ID of entity which is selected in the editor
-// NOTE:  if 0 is returned it means that no entity is selected now
+// Desc:  get IDs (array) of entities which are currently selected in the editor
 //---------------------------------------------------------
-EntityID UI_Editor::GetSelectedEnttId() const
+const EntityID* UI_Editor::GetSelectedEnttsIds() const
 {
-    return g_EditorState.selectedEnttId;
+    return g_EditorState.selectedEnttsIds;
+}
+
+//---------------------------------------------------------
+// return a number of the currenly selected entities
+//---------------------------------------------------------
+int UI_Editor::GetNumSelectedEntts() const
+{
+    const EntityID* ids = g_EditorState.selectedEnttsIds;
+    int count = 0;
+
+    for (int i = 0; i < MAX_NUM_SELECTED_ENTTS; ++i)
+        count += (ids[i] != 0);
+
+    return count;
+}
+
+//---------------------------------------------------------
+// get index of a pivot entity
+//---------------------------------------------------------
+int UI_Editor::GetSelectedEnttsPivotIdx() const
+{
+    return (int)g_EditorState.selectedEnttsPivotIdx;
 }
 
 //---------------------------------------------------------
@@ -225,24 +348,11 @@ const Entity* UI_Editor::GetSelectedPrefab() const
 }
 
 //---------------------------------------------------------
-// get a ptr to "editor cursor" (a red square used for selection highlighting)
-//---------------------------------------------------------
-Entity* UI_Editor::GetCursor()
-{
-    return g_pFacadeEngine->GetEditorCursor();
-}
-
-//---------------------------------------------------------
 // return a type of the currently active editor (tilemap editor, entts editor, etc.)
 //---------------------------------------------------------
 eEditorType UI_Editor::GetActiveEditor() const
 {
-    return (eEditorType)g_EditorState.activeEditor;
-}
-
-bool UI_Editor::IsShowEdCursor() const
-{
-    return g_EditorState.bShowEditorCursor;
+    return (eEditorType)g_EditorState.activeEditorType;
 }
 
 //---------------------------------------------------------
@@ -251,21 +361,6 @@ bool UI_Editor::IsShowEdCursor() const
 void UI_Editor::SetGrabbingEntt(const bool onOff)
 {
     g_EditorState.bGrabbingEntt = onOff;
-}
-
-//---------------------------------------------------------
-// Desc:  change a position of the editors cursor
-//---------------------------------------------------------
-void UI_Editor::SetEditorCursorPos(Vec2 p)
-{
-    g_pFacadeEngine->SetEnttPos(GetCursor()->GetId(), p);
-}
-
-//---------------------------------------------------------
-
-void UI_Editor::SetEditorCursorPos(int px, int py)
-{
-    SetEditorCursorPos({ (float)px, (float)py });
 }
 
 //---------------------------------------------------------
@@ -457,11 +552,6 @@ void UI_Editor::DrawRenderingControl()
 {
     if (ImGui::TreeNode("Rendering layers and layout"))
     {
-        bool bShowEdCursor = g_EditorState.bShowEditorCursor;
-
-        if (ImGui::Checkbox("Show cursor", &bShowEdCursor))
-            SetShowEditorCursor(bShowEdCursor);
-
         ImGui::Checkbox("Show colliders",    &g_GameState.bShowColliders);
         ImGui::Checkbox("Show triggers",     &g_GameState.bShowTriggers);
         ImGui::Checkbox("Show screen grid",  &g_GameState.bShowScreenDbgGrid);
@@ -692,7 +782,7 @@ void UI_Editor::DrawEnttsSelectableList(Entity** entts, const uint numEntts)
 
     for (index i = 0; i < numEntts; ++i)
     {
-        bool bSelected = (entts[i]->GetId() == g_EditorState.selectedEnttId);
+        bool bSelected = (entts[i]->GetId() == g_EditorState.selectedEnttsIds[0]);
 
         if (ImGui::Selectable(entts[i]->GetName(), &bSelected))
         {

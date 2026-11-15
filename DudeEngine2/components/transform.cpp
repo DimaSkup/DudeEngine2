@@ -23,7 +23,7 @@ Transform::Transform(const Transform* t)
     assert(t);
 
     // init transformation
-    pos_    = { 0, 0 };
+    pos_    = t->pos_;
     width_  = t->width_;
     height_ = t->height_;
     scale_  = t->scale_;
@@ -157,16 +157,18 @@ eComponentType Transform::GetComponentType() const
 }
 
 //-------------------------------------------
-
-Rect Transform::GetRect() const
+// get a rectangle (boundings) of entity in the world
+//-------------------------------------------
+Rect Transform::GetRectW() const
 {
     // x0, x1, y0, y1
     return { pos_.x, pos_.x + width_*scale_, pos_.y, pos_.y + height_*scale_ };
 }
 
 //-------------------------------------------
-
-Recti Transform::GetRecti() const
+// get a rectangle (boundings) of entity in the world
+//-------------------------------------------
+Recti Transform::GetRectiW() const
 {
     const Vec2i p = ToVec2i(pos_);
 
@@ -210,7 +212,8 @@ Vec2i Transform::GetWorldSize() const
 }
 
 //-------------------------------------------
-
+// return a position of entity's center in the world
+//-------------------------------------------
 Vec2 Transform::GetCenter() const
 {
     const Vec2 sz = ToVec2(GetWorldSize());

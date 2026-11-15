@@ -24,12 +24,6 @@
     typedef char CONCAT(static_assertion_, __LINE__)[(cond) ? 1 : -1]
 
 //---------------------------------------------------------
-// convert 4 uint8 values (rgba) into a single uint32 value (abgr)
-//---------------------------------------------------------
-#define RGBATOU32(r, g, b, a) \
-    (((a) << 24) | ((b) << 16) | ((g) << 8) | (r))
-
-//---------------------------------------------------------
 // Angles convertion
 //---------------------------------------------------------
 #define DEG_TO_RAD( angle )	  ( ( angle )  *PIOVER180 )

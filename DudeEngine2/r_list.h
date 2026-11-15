@@ -16,6 +16,7 @@
 #define R_LIST_H
 
 #include "types.h"
+#include "color.h"
 #include "cvector.h"
 #include "rect.h"
 
@@ -34,7 +35,6 @@ struct RenderItem
                               // LAYER_GND_DECAL or LAYER_UI,
                               // so we will sort render items from min => max 
                               // (bottom/farther => top/nearest)
-                                
 };
 
 //---------------------------------------------------------

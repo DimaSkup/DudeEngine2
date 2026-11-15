@@ -145,21 +145,14 @@ void Hierarchy::RemoveChild(const EntityID id)
 
     if (idx == -1)
     {
-        LogErr(LOG, "entity (%d) has no child with id: %d", pOwner_->GetId(), id);
+        LogErr(LOG, "entity (%d) has no child with id: %d (name: %s)", pOwner_->GetId(), id, pOwner_->GetName());
         return;
     }
 
-    // remove parent
-    Entity* pChild = g_EnttMgr.GetEntt(id);
-    Hierarchy* pChildHierarchy = pChild->GetComponent<Hierarchy>();
-
-    assert(pChildHierarchy && "child has no hierarchy component");
-    pChildHierarchy->SetParent(INVALID_ENTT_ID);
-
     // swap & pop this child
-    const size_t last = GetNumChildren();
-    childrenIds_[idx] = childrenIds_[last];
-    childrenIds_[last] = INVALID_ENTT_ID;
+    const size_t lastIdx = GetNumChildren()-1;
+    childrenIds_[idx] = childrenIds_[lastIdx];
+    childrenIds_[lastIdx] = INVALID_ENTT_ID;
 }
 
 //---------------------------------------------------------
@@ -178,10 +171,7 @@ const size_t Hierarchy::GetNumChildren(void) const
     size_t num = 0;
 
     for (size_t i = 0; i < MAX_CHILD_ENTTS; ++i)
-    {
-        if (childrenIds_[i] != INVALID_ENTT_ID)
-            num++;
-    }
+        num += (childrenIds_[i] != INVALID_ENTT_ID);
 
     return num;
 }
@@ -204,14 +194,12 @@ void Hierarchy::SetParent(const EntityID id)
     if (parentId_ == id)
         return;
 
-    // detach from prev parent
-    if (parentId_ != INVALID_ENTT_ID)
+    // if detach from any parent
+    if (id == INVALID_ENTT_ID)
     {
-        Entity* pPrevParent = g_EnttMgr.GetEntt(parentId_);
-        Hierarchy* pHierarchy = pPrevParent->GetComponent<Hierarchy>();
-
-        assert(pHierarchy && "previous parent hasn't a Hierarchy component (something is sus)");
-        pHierarchy->RemoveChild(pOwner_->GetId());
+        parentId_ = INVALID_ENTT_ID;
+        relativePos_ = { 0,0 };
+        return;
     }
 
     Entity* pParent = nullptr;
@@ -224,12 +212,8 @@ void Hierarchy::SetParent(const EntityID id)
         pParent = g_EnttMgr.GetPrefab(id);
 
     assert(pParent);
-    assert(pParent->HasComponent<Hierarchy>() && "you have to add a Hierarchy component to entity before set it as a parent");
+    assert(pParent->HasComponent<Hierarchy>() && "parent must ALREADY have a Hierarchy component");
     parentId_ = id;
-
-    // if no parent
-    if (id == INVALID_ENTT_ID)
-        relativePos_ = { 0,0 };
 }
 
 //---------------------------------------------------------

@@ -44,6 +44,7 @@ public:
     void        SetToRemove(Entity* pEntt);
 
     // immediate remove
+    void        RemoveEntt(const EntityID id);
     void        RemoveEntts(const EntityID* ids, const vsize count);
     void        RemoveEntts(Entity** entts, const vsize count);
 
@@ -93,7 +94,6 @@ private:
     bool IsUniqueEnttName(const char* name) const;
 
     // helpers: remove entt
-    void RemoveEnttFromMainLists(const EntityID id);
     void RemoveEnttFromLayer(const Entity* pEntt, const eLayerType layer);
 
 private:

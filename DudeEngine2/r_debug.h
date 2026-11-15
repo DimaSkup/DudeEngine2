@@ -1,5 +1,19 @@
-#pragma once
+/**********************************************************************************\
 
+    ******    **    **  ******    ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    ******     ******   ******    ********
+
+    Filename:   r_debug.h
+    Desc:       all the stuff for debug rendering:
+                visualize colliders, triggers, show runtime info, etc.
+    Created:    DimaSkup
+\**********************************************************************************/
+#pragma once
 #include "types.h"
 #include "cvector.h"
 
@@ -14,6 +28,11 @@ public:
         const cvector<Entity*> sceneObjects,
         const cvector<EntityID>& visibleTriggers,
         const cvector<EntityID>& visibleEnemies);
+
+    void RenderEditorSelectedEnttsCursors(
+        const EntityID* enttsIds,
+        const int numEntts,
+        const int pivotEnttIdx);
 
 private:
     void RenderDbgInfo();

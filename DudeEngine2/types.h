@@ -56,15 +56,6 @@ struct PrefabName
     char name[MAX_LEN_ENTT_NAME];
 };
 
-struct Color
-{
-    union
-    {
-        uint32 rgba;
-        struct { uint8 r, g, b, a; };
-    };
-};
-
 // used for registration of C/C++ enumerations in the Lua as a bunch of globals
 struct EnumValue
 {
@@ -72,6 +63,18 @@ struct EnumValue
     int         value;
 };
 
+#if 0
+// parameters of a cursor to highlight a selected entity
+struct EditorCursorParams
+{
+    uint16 px;
+    uint16 py;
+    uint16 w;
+    uint16 h;
+};
+#endif
+
+// parameters of a sprite animation
 struct Animation
 {
     AnimID id;

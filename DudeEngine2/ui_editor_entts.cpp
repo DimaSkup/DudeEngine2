@@ -154,9 +154,6 @@ void UI_EditorEntts::RenderEnttData()
     ImGui::Separator();
 
 
-
-
-
     // visualize the texture
     if (g_GameState.pRT)
     {
@@ -167,9 +164,9 @@ void UI_EditorEntts::RenderEnttData()
 
 
     //
-    // draw properties of the selected entity
+    // draw properties of the selected (pivot) entity
     //
-    if (g_EditorState.selectedEnttId == INVALID_ENTT_ID)
+    if (g_EditorState.selectedEnttsIds[0] == INVALID_ENTT_ID)
     {
         ImGui::Text("No entity is selected yet");
         return;
@@ -177,19 +174,20 @@ void UI_EditorEntts::RenderEnttData()
 
     if (ImGui::BeginChild("EntityEditor", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_NoMove))
     {
-        PrintEnttInfo();
+        const uint8 idx = g_EditorState.selectedEnttsPivotIdx;
+        PrintEnttInfo(g_EditorState.selectedEnttsIds[idx]);
     }
     ImGui::EndChild();
 }
 
 //---------------------------------------------------------
-// print common info about currently selected entity
+// print common info about currently selected (pivot) entity
 //---------------------------------------------------------
-void UI_EditorEntts::PrintEnttInfo()
+void UI_EditorEntts::PrintEnttInfo(const EntityID enttId)
 {
-    assert(g_EditorState.selectedEnttId != INVALID_ENTT_ID);
+    assert(enttId != INVALID_ENTT_ID);
 
-    Entity* pEntt = g_EnttMgr.GetEntt(g_EditorState.selectedEnttId);
+    Entity* pEntt = g_EnttMgr.GetEntt(enttId);
 
     // make a prefab based on this entity
     if (ImGui::Button("Save as prefab"))
@@ -198,10 +196,10 @@ void UI_EditorEntts::PrintEnttInfo()
         bUpdateEdLayout_ = true;
     }
 
-    ImGui::Text("Entity id: %d", g_EditorState.selectedEnttId);
+    ImGui::Text("Entity id: %d", enttId);
     ImGui::Text("Entt name: %s", pEntt->GetName());
 
-    DrawWndAddComponent();
+    DrawWndAddComponent(enttId);
     ImGui::Separator();
 
     DrawTransformProps(pEntt);
@@ -217,11 +215,11 @@ void UI_EditorEntts::PrintEnttInfo()
 }
 
 //---------------------------------------------------------
-// draw a model window for adding a new component for the currently selected entity
+// draw a model window for adding a new component to entity by ID
 //---------------------------------------------------------
-void UI_EditorEntts::DrawWndAddComponent()
+void UI_EditorEntts::DrawWndAddComponent(const EntityID enttId)
 {
-    assert(g_EditorState.selectedEnttId != INVALID_ENTT_ID);
+    assert(enttId != INVALID_ENTT_ID);
 
     if (ImGui::Button("Add component"))
     {
@@ -240,7 +238,7 @@ void UI_EditorEntts::DrawWndAddComponent()
     ImGui::SetNextWindowSize({ wndSz.x * 0.5f, wndSz.y * 0.5f });
 
     static eComponentType selectedComponent = NUM_COMPONENTS;
-    Entity* pEntt = g_EnttMgr.GetEntt(g_EditorState.selectedEnttId);
+    Entity* pEntt = g_EnttMgr.GetEntt(enttId);
 
     // open a MODAL window
     if (ImGui::BeginPopupModal("Add_component", NULL, ImGuiWindowFlags_AlwaysAutoResize))
@@ -577,14 +575,12 @@ void UI_EditorEntts::DrawTransformProps(Entity* pEntt)
         Vec2i szLocal         = t->GetLocalSize();
         Vec2i szWorld         = t->GetWorldSize();
         int   scale           = t->GetScale();
-        bool  bUpdateEdCursor = false;
 
         if (ImGui::DragInt2("Position", &pos.x))
         {
             // clamp position to world's boundings
             pos = Vec2iClamp(pos, { 0,0 }, g_GameState.iWorldSize);
             t->SetPos(pos);
-            bUpdateEdCursor = true;
         }
         
         // for UI elements we additionaly show its pos in percentage of the screen
@@ -604,13 +600,11 @@ void UI_EditorEntts::DrawTransformProps(Entity* pEntt)
             
         if (ImGui::DragInt2("Original size:", &szLocal.w))
         {
-            bUpdateEdCursor = true;
             t->SetLocalSize(szLocal);
         }
 
         if (ImGui::DragInt("Scale:", &scale))
         {
-            bUpdateEdCursor = true;
             t->SetScale(scale);
         }
 
@@ -628,11 +622,6 @@ void UI_EditorEntts::DrawTransformProps(Entity* pEntt)
             ImGui::BeginDisabled(true);
             ImGui::DragFloat2("Size percents", &percentsSize.x);
             ImGui::EndDisabled();
-        }
-
-        if (bUpdateEdCursor == true)
-        {
-            g_pFacadeEngine->UpdateEditorCursorTransform(t->GetPos(), szLocal, scale);
         }
 
         ImGui::Separator();
@@ -700,6 +689,9 @@ TexID LoadTexture()
 //---------------------------------------------------------
 void DrawTextureInfo(Sprite* pSpr, const eAnimType animType)
 {
+    assert(pSpr);
+    assert(animType >= 0 && animType < NUM_ANIM_TYPES);
+
     TexID texId = pSpr->GetTexId(animType);
 
     if (ImGui::Button("Load texture"))
@@ -834,7 +826,6 @@ void UI_EditorEntts::DrawSpriteProps(Entity* pEntt)
     {
         Color c = pSpr->GetColor();
        
-
         // show/hide
         bool bShow = pSpr->IsShow();
         if (ImGui::Checkbox("Show", &bShow))
