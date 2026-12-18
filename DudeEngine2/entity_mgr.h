@@ -66,7 +66,7 @@ public:
 
     Entity*     AddEntt(const char* enttName, const eLayerType layer);
     Entity*     GetEntt(const EntityID id);
-    Entity*     GetEntt(const char* enttName);
+    Entity*     GetEntt(const char* enttName) const;
 
     const cvector<Entity*>& GetEntts() const;
     const cvector<Entity*>& GetEnttsByLayer(const eLayerType layer) const;
@@ -97,8 +97,6 @@ private:
     void RemoveEnttFromLayer(const Entity* pEntt, const eLayerType layer);
 
 private:
-    EntityID            playerId_;
-
     cvector<EntityID>   ids_;                           // each entity has its own unique ID (can be different between game sessions)
     cvector<Entity*>    entities_;
     cvector<Entity*>    entitiesByLayer_[NUM_LAYERS];   // entities are grouped by its layers
@@ -137,8 +135,9 @@ inline void EntityMgr::GetEnttsWithComponent(cvector<Entity*>& outEntts)
 //---------------------------------------------------------
 inline EntityID EntityMgr::GetPlayerId() const
 {
-    assert(playerId_ != INVALID_ENTT_ID);
-    return playerId_;
+    const EntityID playerId = GetEntt("player")->GetId();
+    assert(playerId != INVALID_ENTT_ID);
+    return playerId;
 }
 
 //---------------------------------------------------------
@@ -146,8 +145,9 @@ inline EntityID EntityMgr::GetPlayerId() const
 //---------------------------------------------------------
 inline Entity* EntityMgr::GetPlayer(void)
 {
-    assert(playerId_ != INVALID_ENTT_ID);
-    return GetEntt(playerId_);
+    Entity* pPlayer = GetEntt("player");
+    assert(pPlayer->GetId() != INVALID_ENTT_ID);
+    return pPlayer;
 }
 
 #endif

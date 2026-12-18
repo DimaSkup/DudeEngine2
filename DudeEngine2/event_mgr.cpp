@@ -18,10 +18,18 @@
 #include "log.h"
 #include "lua_stuff.h"
 #include "game.h"
+#include "game_data.h"
+#include "timer.h"
+#include "cvector.h"        // TEMP? for delayed events
 #include <assert.h>
 
 #define ENABLE_CPP_EVENT_LISTENERS 0
 
+
+//---------------------------------------------------------
+// instantiate the manager
+//---------------------------------------------------------
+EventMgr g_EventMgr;
 
 //---------------------------------------------------------
 // static stuff
@@ -29,6 +37,8 @@
 Event EventMgr::s_EventsQueue_[EventMgr::MAX_EVENTS];
 static int head = 0;    // a head of the queue (ring buffer)
 static int tail = 0;    // a tail of the queue (ring buffer)
+
+static cvector<Event> s_DelayedEvents;
 
 
 //=============================================================================
@@ -136,7 +146,7 @@ void GameEvent::RemoveListener(EventListenerFunc funcPtr)
 // Desc:  this game event has happened so notify (call) all its listeners
 // Args:  pData - data for listeners (can be NULL if listeners don't need any data)
 //---------------------------------------------------------
-void GameEvent::Notify(Game* pGame, const EventData* pData)
+void GameEvent::Notify(const EventData* pData)
 {
 #if ENABLE_CPP_EVENT_LISTENERS
     for (int i = 0; i < numListeners_; ++i)
@@ -147,10 +157,8 @@ void GameEvent::Notify(Game* pGame, const EventData* pData)
 #endif
 
     // call all the handlers of this event from the Lua's side
-    lua_State* L = pGame->GetLuaState();
-
     for (int i = 0; i < numListeners_; ++i)
-        LuaCall(L, listeners_[i].name);
+        LuaCall(listeners_[i].name);
 }
 
 //=============================================================================
@@ -357,11 +365,11 @@ void EventMgr::Unsubscribe(const char* eventName, EventListenerFunc listener)
 //---------------------------------------------------------
 // Desc:  trigger an event by id (notify all its listeners)
 //---------------------------------------------------------
-void EventMgr::TriggerEvent(const EventID id, Game* pGame, const EventData* pData)
+void EventMgr::TriggerEvent(const EventID id, const EventData* pData)
 {
     const index idx = GetIdxById(id);
     pEventData_ = pData;                // store a ptr to the data so we will be able to get it from the Lua side
-    events_[idx].Notify(pGame, pData);
+    events_[idx].Notify(pData);
 }
 
 //---------------------------------------------------------
@@ -381,42 +389,91 @@ const Event* EventMgr::GetNextEvent()
 }
 
 //---------------------------------------------------------
+// return an array of all the currently delayed events
+//---------------------------------------------------------
+cvector<Event>& EventMgr::GetDelayedEvents()
+{
+    return s_DelayedEvents;
+}
+
+//---------------------------------------------------------
 // push a new event into the events queue (so later we will handle them)
 // NOTE:  pData - can be NULL (if related event doesn't require any data)
 //---------------------------------------------------------
-void EventMgr::PostEvent(const EventID eventId, const EventData* pData)
+void EventMgr::PostEvent(const EventID eventId, 
+                         const float delay, 
+                         const EventData* pData)
 {
     assert((tail + 1) % MAX_EVENTS != head);
+    assert(delay >= 0.0f);
 
-    // add to the end of the list
-    Event& e = s_EventsQueue_[tail];
-    tail = (tail + 1) % MAX_EVENTS;
+    Event* e = nullptr;
+    
+    // no delay, execute event immediately
+    if (delay <= 0.0f)
+    {
+        // add to the end of the list
+        e = &s_EventsQueue_[tail];
+        memset(e, 0, sizeof(Event));
+        tail = (tail + 1) % MAX_EVENTS;
+    }
 
-    memset(&e, 0, sizeof(e));
-    e.id = eventId;
+    // if have any delay, then calc dispatch time for this event
+    else
+    {
+        s_DelayedEvents.push_back(Event());
+        e = &s_DelayedEvents.back();
+        memset(e, 0, sizeof(Event));
 
+        e->dispatchTime = Sys_GameTime() + delay;
+    }
+
+    e->id = eventId;
+
+    // if have some adittional data
     if (pData)
-        memcpy(&e.data, pData, sizeof(EventData));
+        memcpy(&(e->data), pData, sizeof(EventData));
 }
 
 //---------------------------------------------------------
 // push a new event into the events queue (so later we will handle them)
 //---------------------------------------------------------
-void EventMgr::PostEvent(const char* eventName, const EventData* pData)
+void EventMgr::PostEvent(const char* eventName, 
+                         const float delay, 
+                         const EventData* pData)
 {
     assert(eventName && eventName[0] != '\0');
     assert(strlen(eventName) < MAX_LEN_EVENT_NAME);
     assert((tail + 1) % MAX_EVENTS != head);
+    assert(delay >= 0.0f);
 
-    // add to the end of the list
-    Event& e = s_EventsQueue_[tail];
-    tail = (tail + 1) % MAX_EVENTS;
 
-    memset(&e, 0, sizeof(e));
-    strcpy(e.name, eventName);
+    Event* e = nullptr;
 
+    // no delay, execute event immediately
+    if (delay <= 0.0f)
+    {
+        // add to the end of the list
+        e = &s_EventsQueue_[tail];
+        memset(e, 0, sizeof(Event));
+        tail = (tail + 1) % MAX_EVENTS;
+    }
+
+    // if have any delay, then calc dispatch time for this event
+    else
+    {
+        s_DelayedEvents.push_back(Event());
+        e = &s_DelayedEvents.back();
+        memset(e, 0, sizeof(Event));
+
+        e->dispatchTime = Sys_GameTime() + delay;
+    }
+
+    e->id = GetEventIdByName(eventName);
+
+    // if have some adittional data
     if (pData)
-        memcpy(&e.data, pData, sizeof(EventData));
+        memcpy(&(e->data), pData, sizeof(EventData));
 }
 
 //---------------------------------------------------------

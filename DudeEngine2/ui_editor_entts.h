@@ -16,7 +16,6 @@
 #define UI_EDITOR_ENTTS_H
 
 #include "types.h"
-#include "vec.h"
 
 //---------------------------------------------------------
 // forward declaration (pointer use only)
@@ -41,7 +40,7 @@ private:
     void PrintEnttInfo(const EntityID id);
     void DrawWndAddComponent(const EntityID id);
 
-    void DrawWndSelectPrefab(Vec2 startPos);
+    void DrawWndSelectPrefab(const float startPX, const float startPY);
     bool DrawDropdownSelectTriggerEvent(const char* label,
                                         const char* comboId,
                                         EventID& currEventId);
@@ -59,7 +58,7 @@ private:
     void DrawHierarchyProps(Entity* pEntt);
 
     void UpdateEdLayout(float availWidth);
-    void ComputeIconsZooming(Vec2 startPos, float availWidth);
+    void ComputeIconsZooming(const float startPX, const float startPY, float availWidth);
 
 private:
     // we can select (pick) entities related only to this layer

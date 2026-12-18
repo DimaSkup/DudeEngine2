@@ -15,9 +15,6 @@
 #ifndef CONSTS_H
 #define CONSTS_H
 
-const int FPS = 60;
-const int FRAME_TARGET_TIME = 1000 / FPS;
-
 constexpr int MAX_LEN_MAP_NAME            = 32;
 constexpr int MAX_LEN_ENTT_NAME           = 32;
 constexpr int MAX_LEN_COMPONENT_NAME      = 16;
@@ -34,7 +31,7 @@ constexpr int MAX_NUM_HIDDEN_ENTTS        = 16;
 
 constexpr int NUM_ALL_WEAPONS = 8;          // limit for number of all the weapons
 
-constexpr int MAP_CELL_SIZE = 128;          // size of a single cell on the map
+constexpr int MAP_CELL_SIZE = 192;          // size of a single cell on the map
 constexpr int MAP_TILE_SIZE = 64;           // size of a single tile on the texture atlas (for map)
 
 constexpr int INVALID_TEX_ID = 0;

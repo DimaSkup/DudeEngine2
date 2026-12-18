@@ -104,8 +104,12 @@ static const char* s_LayerNames[] = {
 
 struct EventData
 {
-    EntityID enttId;        // event happened relatively to this entity (DAMAGE, DIE, HEAL, etc.)
-    EntityID triggeredBy;   // is set when some entity triggers a trigger which run this event (so we store ID of this entity)
+    // the entity that sent/triggered this event
+    EntityID senderId;          
+
+    // event happened relatively to this entity
+    // (for instance: damage/heal/kill this entity)
+    EntityID receiverId;        
 
     union {
         struct { int   ix, iy, iz, iw; };

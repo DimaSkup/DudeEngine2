@@ -13,12 +13,19 @@
     Created:    by DimaSkup
 \**********************************************************************************/
 #include "r_list.h"
+#include "components/tile.h"
+#include "components/sprite.h"
+#include "frustum_cull.h"
+#include "entity.h"
+
 
 // globals
 RenderItemsArr g_RenderLists[NUM_LAYERS];
 
+static Texture* PTR_NULL_TEXTURE = nullptr;
+
 //---------------------------------------------------------
-// clear the render lists before the next frame
+// clear the render lists after the prev frame
 //---------------------------------------------------------
 void ClearRenderLists()
 {
@@ -29,7 +36,7 @@ void ClearRenderLists()
 //---------------------------------------------------------
 // push a new render item for rendering
 //---------------------------------------------------------
-void PushItemToRender(
+void PushItemToRenderList(
     const eLayerType layer,
     const TexID texId,
     const Recti& srcRect,
@@ -39,10 +46,11 @@ void PushItemToRender(
     const int8 zIndex)
 {
     assert(layer >= 0 && layer < NUM_LAYERS);
-    g_RenderLists[layer].items.push_back(RenderItem(texId, 
+    g_RenderLists[layer].items.push_back(RenderItem(PTR_NULL_TEXTURE,
                                                     srcRect, 
                                                     dstRect, 
                                                     color, 
+                                                    texId,
                                                     flipMode, 
                                                     zIndex));
 }
@@ -104,4 +112,42 @@ void SortRenderListItemsByY(const eLayerType layer)
     size_t   numItems = g_RenderLists[layer].items.size();
 
     std::qsort(items, numItems, sizeof(RenderItem), CmpLowY);
+}
+
+//---------------------------------------------------------
+// push entities' rendering data into the render lists
+//---------------------------------------------------------
+void R_PushVisibleEnttsToRender()
+{
+    // clear the render lists after the prev frame
+    ClearRenderLists();
+
+
+    for (int i = 0; i < NUM_LAYERS; ++i)
+    {
+        const eLayerType layer = eLayerType(i);
+
+        if (layer == LAYER_TILEMAP)
+        {
+            for (Entity* pEntt : g_VisibleEntts[LAYER_TILEMAP].entts)
+            {
+                pEntt->GetComponent<Tile>()->Render();
+            }
+        }
+
+        else
+        {
+            for (Entity* pEntt : g_VisibleEntts[layer].entts)
+            {
+                Sprite* pSpr = pEntt->GetComponent<Sprite>();
+                if (pSpr)
+                    pSpr->Render();
+            }
+        }
+    }
+
+    // sort some arrays of render items in a specific way
+    SortRenderListItemsByY(LAYER_ENTITY);
+    SortRenderListItemsByZindex(LAYER_GND_DECAL);
+    SortRenderListItemsByZindex(LAYER_UI);
 }

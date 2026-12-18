@@ -21,7 +21,7 @@ void               InputInit();
 void               InputProcess();
 bool               InputGetEvent(InputEvent* e);
 
-const uint8*       GetKeyboardState();
+const uint8_t*     GetKeyboardState();
 bool               IsKeyPressed(eKeyCode k);
 eKeyCode           GetKeycodeByName(const char* keyName);
 const char*        GetKeyName(const eKeyCode c);

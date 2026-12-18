@@ -21,15 +21,19 @@
 #include "rect.h"
 
 
+// forward declaration (pointer use only)
+struct Texture;
+
 //---------------------------------------------------------
 // typedefs
 //---------------------------------------------------------
 struct RenderItem
 {
-    TexID         texId;
+    Texture*      pTex;
     Recti         srcRect;
     Recti         dstRect;
     Color         color;
+    TexID         texId;
     eRendererFlip flipMode;
     int8          zIndex;     // is used if related entt belongs to 
                               // LAYER_GND_DECAL or LAYER_UI,
@@ -59,7 +63,7 @@ void ClearRenderLists();
 void SortRenderListItemsByY(const eLayerType layer);
 void SortRenderListItemsByZindex(const eLayerType layer);
 
-void PushItemToRender(
+void PushItemToRenderList(
     const eLayerType layer,
     const TexID texId,
     const Recti& srcRect,
@@ -67,5 +71,7 @@ void PushItemToRender(
     const Color color,
     const eRendererFlip flipMode,
     const int8 zIndex);
+
+void R_PushVisibleEnttsToRender();
 
 #endif

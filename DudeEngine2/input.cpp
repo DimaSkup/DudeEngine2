@@ -28,10 +28,10 @@
 //-------------------------------------
 // queue of input events in the internal representation, and arr of states of each key
 //-------------------------------------
-static InputEvent s_EventQueue[16];
-static int s_NumEvents;
-static uint8 s_KeyStates[256];
-static Mouse s_MouseState;
+static InputEvent   s_EventQueue[16];
+static int          s_NumEvents;
+static uint8_t      s_KeyStates[256];
+static Mouse        s_MouseState;
 
 
 //---------------------------------------------------------
@@ -150,7 +150,7 @@ void InputProcess()
 //---------------------------------------------------------
 // return an arr of states of each key (true - pressed)
 //---------------------------------------------------------
-const uint8* GetKeyboardState()
+const uint8_t* GetKeyboardState()
 {
     return s_KeyStates;
 }

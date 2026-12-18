@@ -16,7 +16,7 @@
 #ifndef UI_UTILS_H
 #define UI_UTILS_H
 
-bool DrawDropdown(const char* label,
+bool UI_Dropdown(const char* label,
                   const char* comboId,
                   const char** currParam,
                   const char** items,

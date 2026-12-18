@@ -18,7 +18,9 @@
 
 #include "types.h"
 
+void CreatePlayer();
 void CreateAllPrefabs();
 void CreatePrefabTeleport(const EventID onEnter, const char* levelName);
+
 
 #endif

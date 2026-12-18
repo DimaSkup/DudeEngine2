@@ -16,7 +16,7 @@
 #define UI_EDITOR_H
 
 #include "types.h"
-#include "vec.h"
+#include "vec2.h"
 
 //---------------------------------------------------------
 // forward declarations (pointer use only)

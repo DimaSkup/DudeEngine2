@@ -66,6 +66,13 @@ public:
     virtual void Update(const float dt)
     {
         currTime_ -= dt;
+
+        if (currTime_ <= 0.0f)
+        {
+            EventData data;
+            data.receiverId = pOwner_->GetId();
+            g_EventMgr.PostEvent("ENTITY_DIED", NO_DELAY, &data);
+        }
     }
     
     //-----------------------------------------------------

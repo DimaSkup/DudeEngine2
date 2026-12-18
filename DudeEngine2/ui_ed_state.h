@@ -26,8 +26,10 @@ struct EditorState
     uint32 bNoClipMode              : 1;        // camera free fly (not sticked to the player)
     uint32 bOpenedModalWnd          : 1;        // some editor's modal window is opened, so we want to block any actions outside this window (changing tilemaps, picking another entts, etc.)
 
-    uint8  selectedEnttsPivotIdx;               // index of the pivot entity (from arr of selected entts)
+    uint16 hoveredMapCellIdxX;                  // index of map's cell by X and Y
+    uint16 hoveredMapCellIdxY;
 
+    uint8  selectedEnttsPivotIdx;               // index of the pivot entity (from arr of selected entts)
 
     uint8 activeEditorType;                     // which type of editor is currently active?
                                                 // for details look at enumeration `eEditorType`

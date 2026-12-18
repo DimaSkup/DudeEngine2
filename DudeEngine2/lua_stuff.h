@@ -38,14 +38,19 @@ struct EnumValue;
 //---------------------------------------------------------
 // FUNCTIONS
 //---------------------------------------------------------
-void LuaErr(lua_State* L, const char* fmt, ...);
-void LuaRunInterpreter(lua_State* L);
+void LuaErr(const char* fmt, ...);
+void LuaRunInterpreter();
 
-void LuaLoadScript(lua_State* L, const char* path);
-void LuaCall(lua_State* L, const char* func);
-void LuaCallVa(lua_State* L, const char* func, const char* sig, ...);
-void LuaBind(lua_State* L, const char* funcName, lua_CFunction funcPtr);
-void LuaRegEnumeration(lua_State* L, const EnumValue* enumArr, const int count);
+// scripts initialization
+void LoadLuaScripts();
+void LuaLoadScript(const char* path);
 
+void LuaCall(const char* func);
+void LuaCallVa(const char* func, const char* sig, ...);
+void LuaBind(const char* funcName, lua_CFunction funcPtr);
+void LuaRegEnumeration(const EnumValue* enumArr, const int count);
+
+
+extern lua_State* g_pLuaState;
 
 #endif

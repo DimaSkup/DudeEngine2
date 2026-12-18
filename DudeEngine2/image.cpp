@@ -1,10 +1,20 @@
-// =================================================================================
-// Filename:  Image.cpp
-//
-// Created:   24.05.2025  by DimaSkup
-// =================================================================================
+/**********************************************************************************\
+
+    ******    **    **  ******    ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    ******     ******   ******    ********
+
+    Filename: image.cpp
+    Desc:     work with image files
+    Created:  DimaSkup
+\**********************************************************************************/
 #include "image.h"
 
+#include "consts.h"
 #include "log.h"
 #include <stdio.h>
 #include <assert.h>
@@ -48,7 +58,7 @@ Image::~Image()
 }
 
 // --------------------------------------------------------
-// Desc:   create empty RGB image filling it with white
+// Desc:   create empty RGB image filling it with white color
 // Args:   - width, height: dimensions of the new image
 //         - bpp:           bits per pixel
 // --------------------------------------------------------
@@ -91,7 +101,7 @@ void Image::GetImageExt(const char* path, char* outExt) const
 {
     if (!path || path[0] == '\0')
     {
-        LogErr(LOG, "empty path");
+        LogErr(LOG, ERR_EMPTY_PATH);
         return;
     }
 
@@ -106,7 +116,6 @@ void Image::GetImageExt(const char* path, char* outExt) const
     strcpy(outExt, dotPos);
     outExt[strlen(dotPos)] = '\0';                     // put extra NULL
 }
-
 
 // ----------------------------------------------------
 // Desc:   get a color (RGB triplet) from a texture
@@ -199,7 +208,7 @@ bool Image::Load(const char* filepath)
 {
     if (!filepath || filepath[0] == '\0')
     {
-        LogErr(LOG, "empty filepath");
+        LogErr(LOG, ERR_EMPTY_PATH);
         return false;
     }
 
@@ -238,7 +247,7 @@ bool Image::Load(const char* filepath)
     // the file is not supported by our image loader
     else
     {
-        LogErr(LOG, "a file has a NOT supported image type: %s", filepath);
+        LogErr(LOG, "NOT supported image type: %s", filepath);
         Shutdown();
         return false;
     }
@@ -258,14 +267,14 @@ bool Image::Save(const char* filepath) const
     // check input params
     if (!filepath || filepath[0] == '\0')
     {
-        LogErr(LOG, "empty filepath");
+        LogErr(LOG, ERR_EMPTY_PATH);
         return false;
     }
 
     // check if we have proper data to save
     if (!width_ || !height_ || !pixels_ || !isLoaded_)
     {
-        LogErr(LOG, "can't save: image is empty or corrupted (%s)", filepath);
+        LogErr(LOG, "image is empty or corrupted (%s)", filepath);
         return false;
     }
 
@@ -285,7 +294,7 @@ bool Image::Save(const char* filepath) const
 
     else
     {
-        LogErr(LOG, "can't save image into file: unsupported format (%s)", ext);
+        LogErr(LOG, "unsupported format (%s)", ext);
         return false;
     }
 
@@ -313,7 +322,7 @@ uint8* LoadBmpData(
 {
     if (!filepath || filepath[0] == '\0')
     {
-        LogErr(LOG, "empty filepath");
+        LogErr(LOG, ERR_EMPTY_PATH);
         return nullptr;
     }
 
@@ -322,18 +331,18 @@ uint8* LoadBmpData(
     size_t retCode = 0;
 
     // open file in binary and read in headers
-    FILE* pFile = fopen(filepath, "rb");
-    if (!pFile)
+    FILE* fp = fopen(filepath, "rb");
+    if (!fp)
     {
-        LogErr(LOG, "can't open a file for reading in binary: %s", filepath);
+        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
         return nullptr;
     }
 
-    retCode = fread(&fileHeader, sizeof(BMPFileHeader), 1, pFile);
+    retCode = fread(&fileHeader, sizeof(BMPFileHeader), 1, fp);
     if (retCode != 1)
     {
         LogErr(LOG, "error reading a bitmap file header: %s", filepath);
-        fclose(pFile);
+        fclose(fp);
         return nullptr;
     }
 
@@ -341,29 +350,29 @@ uint8* LoadBmpData(
     if (fileHeader.type != 'MB')
     {
         LogErr(LOG, "not a bitmap file: %s", filepath);
-        fclose(pFile);
+        fclose(fp);
         return nullptr;
     }
 
-    retCode = fread(&infoHeader, sizeof(BMPInfoHeader), 1, pFile);
+    retCode = fread(&infoHeader, sizeof(BMPInfoHeader), 1, fp);
     if (retCode != 1)
     {
         LogErr(LOG, "error reading a bitmap info header: %s", filepath);
-        fclose(pFile);
+        fclose(fp);
         return nullptr;
     }
 
     if (infoHeader.compression != 0)
     {
         LogErr(LOG, "only non-compressed bitmap images are supported: %s", filepath);
-        fclose(pFile);
+        fclose(fp);
         return nullptr;
     }
 
     if (infoHeader.bitCount != 24 && infoHeader.bitCount != 32)
     {
         LogErr(LOG, "unsupported bit count (%u), it must be 24 or 32 (for file: %s)", infoHeader.bitCount, filepath);
-        fclose(pFile);
+        fclose(fp);
         return nullptr;
     }
 
@@ -380,16 +389,16 @@ uint8* LoadBmpData(
     pixels = new uint8[bitSize];
 
     // read in the bitmap image data
-    retCode = fread(pixels, 1, bitSize, pFile);
+    retCode = fread(pixels, 1, bitSize, fp);
     if (retCode != bitSize)
     {
         LogErr(LOG, "can't read the bitmap image data: %s", filepath);
-        fclose(pFile);
+        fclose(fp);
         SafeDeleteArr(pixels);
 		return nullptr;
     }
 
-    fclose(pFile);
+    fclose(fp);
     return pixels;
 }
 
@@ -553,15 +562,15 @@ bool Image::SaveAsBMP(const char* filepath) const
     // check input params
     if (!filepath || filepath[0] == '\0')
     {
-        LogErr(LOG, "empty filename");
+        LogErr(LOG, ERR_EMPTY_NAME);
         return false;
     }
 
     // open a file that we can write to
-    FILE* pFile = fopen(filepath, "wb");
-    if (!pFile)
+    FILE* fp = fopen(filepath, "wb");
+    if (!fp)
     {
-        LogErr(LOG, "can't open a file to save BMP image: %s", filepath);
+        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
         return false;
     }
 
@@ -669,19 +678,19 @@ bool Image::SaveAsBMP(const char* filepath) const
 
 
     // write the .bmp file header to the file
-    fwrite(&bitmapFileHeader, 1, sizeof(BMPFileHeader), pFile);
+    fwrite(&bitmapFileHeader, 1, sizeof(BMPFileHeader), fp);
 
     // write the .bmp file info header to the file
-    fwrite(&bitmapInfoHeader, 1, sizeof(BMPInfoHeader), pFile);
+    fwrite(&bitmapInfoHeader, 1, sizeof(BMPInfoHeader), fp);
 
     // now write the actual image data
-    fwrite(bmpPixels, 1, imageSize, pFile);
+    fwrite(bmpPixels, 1, imageSize, fp);
 
     // release the pixels temp buffer
     SafeDeleteArr(bmpPixels);
 
     // the file has been successfully saved
-    fclose(pFile);
+    fclose(fp);
 
     return true;
 }
@@ -693,7 +702,7 @@ void Image::SetName(const char* name)
 {
     if (!name || name[0] == '\0')
     {
-        LogErr(LOG, "empty name");
+        LogErr(LOG, ERR_EMPTY_NAME);
         return;
     }
 

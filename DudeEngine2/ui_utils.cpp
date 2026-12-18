@@ -28,7 +28,7 @@
 //
 // Ret:   true if we selected any other option
 //---------------------------------------------------------
-bool DrawDropdown(
+bool UI_Dropdown(
     const char* label,
     const char* comboId,
     const char** currParam,

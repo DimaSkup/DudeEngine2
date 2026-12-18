@@ -20,27 +20,35 @@
 #include <assert.h>
 #include <string.h>
 
+
+//---------------------------------------------------------
+// instantiate a global ptr to LUA state
+//---------------------------------------------------------
+lua_State* g_pLuaState = nullptr;
+
 //---------------------------------------------------------
 // call it when we fucked up during working with Lua
 //---------------------------------------------------------
-void LuaErr(lua_State* L, const char* fmt, ...)
+void LuaErr(const char* fmt, ...)
 {
-    assert(L);
+    assert(g_pLuaState);
+
     va_list args;
     va_start(args, fmt);
     vfprintf(stderr, fmt, args);
     fprintf(stderr, "\n");
     va_end(args);
-    lua_close(L);
+    lua_close(g_pLuaState);
     exit(EXIT_FAILURE);
 }
 
 //---------------------------------------------------------
 // run a primitive Lua interpreter in the console/terminal
 //---------------------------------------------------------
-void LuaRunInterpreter(lua_State* L)
+void LuaRunInterpreter()
 {
-    assert(L);
+    assert(g_pLuaState);
+    lua_State* L = g_pLuaState;
 
     char buf[256];
     int err = 0;
@@ -57,40 +65,87 @@ void LuaRunInterpreter(lua_State* L)
 }
 
 //---------------------------------------------------------
+// initial load / hot reload of all the LUA-scripts
+//---------------------------------------------------------
+void LoadLuaScripts()
+{
+    LogMsg(LOG, "load/reload LUA script: start");
+
+    int count = 0;
+    char buf[128];
+    char scriptFilename[128];
+    const char* filename = "scripts.cfg";
+
+    char path[64];
+    snprintf(path, sizeof(path), "%s%s", pathToScriptsDir, filename);
+
+    FILE* fp = fopen(path, "r");
+    if (!fp)
+        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filename);
+
+    // skip comments section
+    while (fgets(buf, sizeof(buf), fp))
+    {
+        if (buf[0] != ';')
+            break;
+    }
+
+    // make sure that we're reading the proper file
+    if (strncmp(buf, "scripts", 7) != 0)
+        LogFatal(LOG, "read some wrong file");
+
+    while (fgets(buf, sizeof(buf), fp))
+    {
+        // we've done here
+        if (buf[0] == '}')
+            break;
+
+        count = sscanf(buf, "%s", scriptFilename);
+        assert(count == 1);
+
+        LuaLoadScript(scriptFilename);
+    }
+
+    fclose(fp);
+    LogMsg(LOG, "load/reload LUA script: success");
+}
+
+//---------------------------------------------------------
 // load and "compile" a script by input path (relatively to the scripts directory)
 //---------------------------------------------------------
-void LuaLoadScript(lua_State* L, const char* filepath)
+void LuaLoadScript(const char* filepath)
 {
-    assert(L);
+    assert(g_pLuaState);
     assert(filepath && filepath[0] != '\0');
+
+    lua_State* L = g_pLuaState;
     
     // generate a script's path relatively to the working dir
     char fullRelPath[128];
-    fullRelPath[0] = '\0';
-    strcat(fullRelPath, pathToScriptsDir);
-    strcat(fullRelPath + sizeof(pathToScriptsDir) - 1, filepath);
+    snprintf(fullRelPath, sizeof(fullRelPath), "%s%s", pathToScriptsDir, filepath);
 
-    int status = luaL_loadfile(L, fullRelPath);
 
-    if ((status != LUA_OK) || lua_pcall(L, 0, 0, 0))
+    int status = luaL_loadfile(g_pLuaState, fullRelPath);
+
+    if ((status != LUA_OK) || lua_pcall(g_pLuaState, 0, 0, 0))
     {
-        const char* errMsg = lua_tostring(L, -1);
+        const char* errMsg = lua_tostring(g_pLuaState, -1);
 
-        LogErr(LOG, "failed to load LUA script: %s", filepath);
+        LogErr(LOG, "failed to load a LUA script: %s", filepath);
 
         switch (status)
         {
             case LUA_ERRSYNTAX:
-                LuaErr(L, "Syntax error: %s", errMsg);  // syntax error in the file
+                LuaErr("Syntax err: %s", errMsg);  // syntax error in the file
                 break;
             case LUA_ERRMEM:
-                LuaErr(L, "Memory error: %s", errMsg);  // memory allocation error
+                LuaErr("Memory err: %s", errMsg);  // memory allocation error
                 break;
             case LUA_ERRFILE:
-                LuaErr(L, "File error: %s", errMsg);    // file-related error (can't open/read)
+                LuaErr("File err: %s", errMsg);    // file-related error (can't open/read)
                 break;
             default:
-                LuaErr(L, "Unknown error: %s", errMsg);
+                LuaErr("Unknown err: %s", errMsg);
         }
     }
 }
@@ -99,17 +154,17 @@ void LuaLoadScript(lua_State* L, const char* filepath)
 // Desc:  call a Lua-function with no arguments and no results 
 // Args:  func - name of the function to call
 //---------------------------------------------------------
-void LuaCall(lua_State* L, const char* func)
+void LuaCall(const char* func)
 {
-    assert(L);
+    assert(g_pLuaState);
     assert(func && func[0] != '\0');
 
     // 1. push function
-    lua_getglobal(L, func);
+    lua_getglobal(g_pLuaState, func);
 
     // 3. call the function
-    if (lua_pcall(L, 0, 0, 0) != LUA_OK)  // do the call
-        LuaErr(L, "err calling Lua func '%s': %s", func, lua_tostring(L, -1));
+    if (lua_pcall(g_pLuaState, 0, 0, 0) != LUA_OK)  // do the call
+        LuaErr("err calling Lua func '%s': %s", func, lua_tostring(g_pLuaState, -1));
 }
 
 //---------------------------------------------------------
@@ -118,10 +173,12 @@ void LuaCall(lua_State* L, const char* func)
 //        sig  - signature of the function (args + result)
 //        ...  - variadic arguments
 //---------------------------------------------------------
-void LuaCallVa(lua_State* L, const char* func, const char* sig, ...)
+void LuaCallVa(const char* func, const char* sig, ...)
 {
-    assert(L);
+    assert(g_pLuaState);
     assert(func && func[0] != '\0');
+
+    lua_State* L = g_pLuaState;
 
     va_list va;
     int narg = 0;   // number of arguments
@@ -159,7 +216,7 @@ void LuaCallVa(lua_State* L, const char* func, const char* sig, ...)
                 goto endargs;
 
             default:
-                LuaErr(L, "invalid option (%c)", *(sig - 1));
+                LuaErr("invalid option (%c)", *(sig - 1));
         }
     }
 endargs:
@@ -168,7 +225,7 @@ endargs:
     nres = (int)strlen(sig);
 
     if (lua_pcall(L, narg, nres, 0) != LUA_OK)  // do the call
-        LuaErr(L, "err calling Lua func '%s': %s", func, lua_tostring(L, -1));
+        LuaErr("err calling Lua func '%s': %s", func, lua_tostring(L, -1));
 
     // 4. get results
     nres = -nres;       // stack index of first result
@@ -181,7 +238,7 @@ endargs:
                 int isnum;
                 double n = lua_tonumberx(L, nres, &isnum);
                 if (!isnum)
-                    LuaErr(L, "wrong result type (double)");
+                    LuaErr("wrong result type (double)");
 
                 *va_arg(va, double*) = n;
                 break;
@@ -192,7 +249,7 @@ endargs:
                 int isnum;
                 int n = (int)lua_tointegerx(L, nres, &isnum);
                 if (!isnum)
-                    LuaErr(L, "wrong result type (int)");
+                    LuaErr("wrong result type (int)");
 
                 *va_arg(va, int*) = n;
                 break;
@@ -202,14 +259,14 @@ endargs:
             {
                 const char* s = lua_tostring(L, nres);
                 if (s == NULL)
-                    LuaErr(L, "wrong result type (string)");
+                    LuaErr("wrong result type (string)");
 
                 *va_arg(va, const char**) = s;
                 break;
             }
 
             default:
-                LuaErr(L, "invalid option (%c)", *(sig - 1));
+                LuaErr("invalid option (%c)", *(sig - 1));
         }
         nres++;
     }
@@ -220,27 +277,27 @@ endargs:
 //---------------------------------------------------------
 // register C/C++ functions
 //---------------------------------------------------------
-void LuaBind(lua_State* L, const char* funcName, lua_CFunction funcPtr)
+void LuaBind(const char* funcName, lua_CFunction funcPtr)
 {
-    assert(L);
+    assert(g_pLuaState);
     assert(funcName && funcName[0] != '\0');
     assert(funcPtr);
 
-    lua_register(L, funcName, funcPtr);
+    lua_register(g_pLuaState, funcName, funcPtr);
 }
 
 //---------------------------------------------------------
 // register a bunch of global integers (enumeration values)
 //---------------------------------------------------------
-void LuaRegEnumeration(lua_State* L, const EnumValue* enumArr, const int count)
+void LuaRegEnumeration(const EnumValue* enumArr, const int count)
 {
-    assert(L);
+    assert(g_pLuaState);
     assert(enumArr);
     assert(count > 0);
 
     for (int i = 0; i < count; ++i)
     {
-        lua_pushinteger(L, enumArr[i].value);   // value of enumeration field
-        lua_setglobal(L,   enumArr[i].name);    // key / index / name of global
+        lua_pushinteger(g_pLuaState, enumArr[i].value);   // value of enumeration field
+        lua_setglobal(g_pLuaState,   enumArr[i].name);    // key / index / name of global
     }
 }

@@ -18,10 +18,12 @@
 #include "log.h"
 #include "math_helpers.h"
 #include "entity_mgr.h"
-#include "game_state.h"
+#include "game_data.h"
 #include "ui_facade_engine.h"
 #include "texture.h"
 #include "game.h"
+#include "timer.h"
+#include "vec2.h"
 
 #include "file_sys.h"
 #include <tinyfiledialogs/tinyfiledialogs.h>  // for using OS filesystem dialog window
@@ -112,10 +114,10 @@ void UI_EditorEntts::RenderPrefabs()
         ImGui::SetCursorScreenPos(startPos);
 
         // draw icons to choose a prefab for entity creation
-        DrawWndSelectPrefab({ startPos.x, startPos.y });
+        DrawWndSelectPrefab(startPos.x, startPos.y);
 
         // resize icons
-        ComputeIconsZooming({ startPos.x, startPos.y }, availWidth);
+        ComputeIconsZooming(startPos.x, startPos.y, availWidth);
     }
 
     // Submit a 0x0 item to "claim" this space and extend the window boundaries (ImGui shit stuff)
@@ -152,16 +154,6 @@ void UI_EditorEntts::RenderEnttData()
     }
 
     ImGui::Separator();
-
-
-    // visualize the texture
-    if (g_GameState.pRT)
-    {
-        const Texture* tex = (const Texture*)g_GameState.pRT;
-        ImVec2 iconSz = ImVec2(tex->w, tex->h);
-        ImGui::Image((ImTextureID)tex->pTex, iconSz);
-    }
-
 
     //
     // draw properties of the selected (pivot) entity
@@ -308,7 +300,7 @@ void UI_EditorEntts::UpdateEdLayout(float availWidth)
 // Desc:  draw a grid (a list) of available prefabs
 // Args:  startPos - where to start drawing of icons
 //---------------------------------------------------------
-void UI_EditorEntts::DrawWndSelectPrefab(Vec2 startPos)
+void UI_EditorEntts::DrawWndSelectPrefab(const float startPX, const float startPY)
 {
     ImGui::PushStyleColor(ImGuiCol_Header,        { 1,1,1,1 });
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, { 1,1,1,1 });
@@ -340,7 +332,7 @@ void UI_EditorEntts::DrawWndSelectPrefab(Vec2 startPos)
                 // position of current item
                 const float itemOffsetX = (itemIdx % numCols) * layoutItemStepX_;
                 const float itemOffsetY = row * layoutItemStepY_;
-                const ImVec2    iconPos = { startPos.x + itemOffsetX, startPos.y + itemOffsetY };
+                const ImVec2    iconPos = { startPX + itemOffsetX, startPY + itemOffsetY };
 
                 ImGui::SetCursorScreenPos(iconPos);
                 ImGui::SetNextItemSelectionUserData(itemIdx);
@@ -394,7 +386,7 @@ void UI_EditorEntts::DrawWndSelectPrefab(Vec2 startPos)
                 else
                 {
                     Sprite* spr = prefab->GetComponent<Sprite>();
-                    spr->Update(g_GameState.deltaTime);  // update animation (if sprite is animated)
+                    spr->Update(Sys_DeltaTime());  // update animation (if sprite is animated)
 
                     const TexID texId = spr->GetTexId();
                     const Texture* tex = g_pFacadeEngine->GetTex(texId);
@@ -427,9 +419,10 @@ void UI_EditorEntts::DrawWndSelectPrefab(Vec2 startPos)
                 ImGui::GetWindowDrawList()->AddText(labelPos, labelColor, label);
 
                 ImGui::PopID();
-            }
-        }
-    }
+
+            } // for elements in row
+        } // for 
+    } // while
 
     clipper.End();
     ImGui::PopStyleColor(3);
@@ -441,7 +434,9 @@ void UI_EditorEntts::DrawWndSelectPrefab(Vec2 startPos)
 // Args:  startPos   - cursor screen position (for ImGui drawing)
 //        availWidth - width of the editor window
 //---------------------------------------------------------
-void UI_EditorEntts::ComputeIconsZooming(Vec2 startPos, float availWidth)
+void UI_EditorEntts::ComputeIconsZooming(const float startPX, 
+                                         const float startPY, 
+                                         float availWidth)
 {
     ImGuiIO& io = ImGui::GetIO();
 
@@ -465,8 +460,8 @@ void UI_EditorEntts::ComputeIconsZooming(Vec2 startPos, float availWidth)
         return;
 
     // calculate hovered item index from mouse location
-    const float hoveredItemNX = (io.MousePos.x - startPos.x + layoutItemSpacing_ * 0.5f) / layoutItemStepX_;
-    const float hoveredItemNY = (io.MousePos.y - startPos.y + layoutItemSpacing_ * 0.5f) / layoutItemStepY_;
+    const float hoveredItemNX = (io.MousePos.x - startPX + layoutItemSpacing_ * 0.5f) / layoutItemStepX_;
+    const float hoveredItemNY = (io.MousePos.y - startPY + layoutItemSpacing_ * 0.5f) / layoutItemStepY_;
     const int  hoveredItemIdx = ((int)hoveredItemNY * numLayoutCols_) + (int)hoveredItemNX;
 
     // zoom
@@ -579,7 +574,7 @@ void UI_EditorEntts::DrawTransformProps(Entity* pEntt)
         if (ImGui::DragInt2("Position", &pos.x))
         {
             // clamp position to world's boundings
-            pos = Vec2iClamp(pos, { 0,0 }, g_GameState.iWorldSize);
+            pos = Vec2iClamp(pos, { 0,0 }, g_GameData.iWorldSize);
             t->SetPos(pos);
         }
         
@@ -587,8 +582,8 @@ void UI_EditorEntts::DrawTransformProps(Entity* pEntt)
         if (pEntt->GetLayer() == LAYER_UI)
         {
             Vec2 percentsPos = {
-                t->GetPos().x / (float)g_GameState.screenSize.w * 100.0f,
-                t->GetPos().y / (float)g_GameState.screenSize.h * 100.0f,
+                t->GetPos().x / (float)g_GameData.screenSize.w * 100.0f,
+                t->GetPos().y / (float)g_GameData.screenSize.h * 100.0f,
             };
 
             ImGui::BeginDisabled(true);
@@ -615,8 +610,8 @@ void UI_EditorEntts::DrawTransformProps(Entity* pEntt)
             const Vec2 sz = ToVec2(t->GetWorldSize());
 
             Vec2 percentsSize = {
-                sz.w / (float)g_GameState.screenSize.w * 100.0f,
-                sz.h / (float)g_GameState.screenSize.h * 100.0f,
+                sz.w / (float)g_GameData.screenSize.w * 100.0f,
+                sz.h / (float)g_GameData.screenSize.h * 100.0f,
             };
 
             ImGui::BeginDisabled(true);
@@ -773,7 +768,7 @@ void DrawAnimationControlFields(Sprite* pSpr, const eAnimType animType)
             const char** animationsNames = pSpr->GetArrAnimTypeNames();
             const char* currAnimName = pSpr->GetAnimTypeName(animType);
 
-            if (DrawDropdown("Type: ", "##select_trig_type", &currAnimName, animationsNames, NUM_ANIM_TYPES))
+            if (UI_Dropdown("Type: ", "##select_trig_type", &currAnimName, animationsNames, NUM_ANIM_TYPES))
             {
                 const eAnimType newAnimType = pSpr->GetAnimType(currAnimName);
                 pSpr->PlayAnimation(newAnimType);
@@ -1068,7 +1063,7 @@ void UI_EditorEntts::DrawColliderProps(Entity* pEntt)
 
         else if (type == COLLIDER_CIRCLE)
         {
-            Vec2i c = pCollider->GetCenter();
+            Vec2i c = pCollider->GetCenterL();
             int   r = pCollider->GetRadius();
 
             if (ImGui::DragInt2("Center pos", &c.x))
@@ -1095,12 +1090,10 @@ void UI_EditorEntts::DrawTriggerProps(Entity* pEntt)
 
     if (ImGui::CollapsingHeader("Trigger"))
     {
-        Game* pGame = (Game*)g_GameState.pGame;
-        EventMgr* pEventMgr = pGame->GetEventMgr();
         const eTriggerType trigType = t->GetType();
         const char* currTrigTypeName = s_TriggerTypesNames[trigType];
 
-        if (DrawDropdown("Type: ", "##select_trig_type", &currTrigTypeName, s_TriggerTypesNames, NUM_TRIGGER_TYPES))
+        if (UI_Dropdown("Type: ", "##select_trig_type", &currTrigTypeName, s_TriggerTypesNames, NUM_TRIGGER_TYPES))
         {
             const eTriggerType newType = Trigger::GetTypeByName(currTrigTypeName);
             t->SetType(newType);

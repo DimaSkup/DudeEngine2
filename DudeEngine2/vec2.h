@@ -8,7 +8,7 @@
     **    **  **    **  **    **  **
     ******     ******   ******    ********
 
-    Filename:   vec.h
+    Filename:   vec2.h
     Desc:       2d vectors and related functional
     Created:    by DimaSkup
 \**********************************************************************************/
@@ -206,18 +206,27 @@ inline float Vec2SqrDist(const Vec2& v)
     return Vec2Dot(v);
 }
 
-// consider two input vectors as a points to calc distance between them
+inline float Vec2Dist(const Vec2* v1, const Vec2* v2)
+{
+    return sqrtf(SQR(v1->x - v2->x) + SQR(v1->y - v2->y));
+}
+
+// consider two input vectors as a points to calc SQUARED distance between them
 inline float Vec2SqrDist(const Vec2* v1, const Vec2* v2)
 {
-    assert(v1 && v2);
     return (SQR(v1->x - v2->x) + SQR(v1->y - v2->y));
 }
 
 // check if two input vectors are equal
 inline bool Vec2iEq(const Vec2i* v1, const Vec2i* v2)
 {
-    assert(v1 && v2);
     return ((v1->x == v2->x) && (v1->y == v2->y));
+}
+
+// negate input vector
+inline Vec2i Vec2iNeg(const Vec2i& v)
+{
+    return { -v.x, -v.y };
 }
 
 #endif

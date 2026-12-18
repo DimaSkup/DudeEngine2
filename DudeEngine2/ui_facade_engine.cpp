@@ -18,9 +18,11 @@
 #include "asset_mgr.h"
 #include "entity_mgr.h"
 #include "ui_text_mgr.h"
-#include "game_state.h"
+#include "game_data.h"
+#include "event_mgr.h"
 #include "components/sprite.h"
 #include "components/movement.h"
+#include "camera.h"
 
 #include "ui_ed_state.h"
 
@@ -118,22 +120,22 @@ void UI_FacadeEngine::LoadLevel(const char* levelName)
 //*****************************************************************************
 const char* UI_FacadeEngine::GetEventNameById(const EventID id) const
 {
-    return pGame_->GetEventMgr()->GetEventNameById(id);
+    return g_EventMgr.GetEventNameById(id);
 }
 
 EventID UI_FacadeEngine::GetEventIdByName(const char* eventName) const
 {
-    return pGame_->GetEventMgr()->GetEventIdByName(eventName);
+    return g_EventMgr.GetEventIdByName(eventName);
 }
 
 const cvector<EventID>& UI_FacadeEngine::GetAllEventsIds() const
 {
-    return pGame_->GetEventMgr()->GetEventsIds();
+    return g_EventMgr.GetEventsIds();
 }
 
 const cvector<EventName>& UI_FacadeEngine::GetAllEventsNames() const
 {
-    return pGame_->GetEventMgr()->GetEventsNames();
+    return g_EventMgr.GetEventsNames();
 }
 
 //---------------------------------------------------------
@@ -152,13 +154,14 @@ void UI_FacadeEngine::SetShowEntt(const EntityID id, const bool showHide)
     Entity* pEntt = g_EnttMgr.GetEntt(id);
     assert(pEntt);
 
-    if (!pEntt->HasComponent<Sprite>())
+    Sprite* pSpr = pEntt->GetComponent<Sprite>();
+    if (!pSpr)
     {
         LogErr(LOG, "entt (id: %d, name: %s) has no Sprite component!", (int)id, pEntt->GetName());
         return;
     }
 
-    pEntt->GetComponent<Sprite>()->SetShow(showHide);
+    pSpr->SetShow(showHide);
 }
 
 //---------------------------------------------------------
@@ -169,13 +172,14 @@ Color UI_FacadeEngine::GetEnttColor(const EntityID id) const
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
     assert(pEntt);
 
-    if (!pEntt->HasComponent<Sprite>())
+    const Sprite* pSpr = pEntt->GetComponent<Sprite>();
+    if (!pSpr)
     {
         LogErr(LOG, "entt (id: %d, name: %s) doesn't have a Sprite component!", (int)id, pEntt->GetName());
         return Color{ 0 };
     }
         
-    return pEntt->GetComponent<Sprite>()->GetColor();
+    return pSpr->GetColor();
 }
 
 //---------------------------------------------------------
@@ -186,13 +190,14 @@ void UI_FacadeEngine::SetEnttColor(const EntityID id, const Color c)
     Entity* pEntt = g_EnttMgr.GetEntt(id);
     assert(pEntt);
 
-    if (!pEntt->HasComponent<Sprite>())
+    Sprite* pSpr = pEntt->GetComponent<Sprite>();
+    if (!pSpr)
     {
         LogErr(LOG, "entt (id: %d, name: %s) has no Sprite component!", (int)id, pEntt->GetName());
         return;
     }
 
-    return pEntt->GetComponent<Sprite>()->SetColor(c);
+    return pSpr->SetColor(c);
 }
 
 //---------------------------------------------------------
@@ -204,10 +209,10 @@ void UI_FacadeEngine::GetEnttTransform(
     Vec2i& sz, 
     int& scale) const
 {
-    Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt && pEntt->HasComponent<Transform>());
+    const Entity* pEntt = g_EnttMgr.GetEntt(id);
+    const Transform*   t = pEntt->GetComponent<Transform>();
+    assert(t);
 
-    const Transform* t = pEntt->GetComponent<Transform>();
     pos   = t->GetPos();
     sz    = t->GetLocalSize();
     scale = t->GetScale();
@@ -218,10 +223,11 @@ void UI_FacadeEngine::GetEnttTransform(
 //---------------------------------------------------------
 Vec2 UI_FacadeEngine::GetEnttCenter(const EntityID id) const
 {
-    Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt && pEntt->HasComponent<Transform>());
+    const Entity* pEntt = g_EnttMgr.GetEntt(id);
+    const Transform*  t = pEntt->GetComponent<Transform>();
 
-    return pEntt->GetComponent<Transform>()->GetCenter();
+    assert(t);
+    return t->GetCenter();
 }
 
 //---------------------------------------------------------
@@ -230,24 +236,15 @@ Vec2 UI_FacadeEngine::GetEnttCenter(const EntityID id) const
 void UI_FacadeEngine::SetEnttPos(const EntityID id, const Vec2 p)
 {
     // if outside of the world
-    if (p.x < 0 || p.x >= g_GameState.fWorldSize.w || p.y < 0 || p.y >= g_GameState.fWorldSize.h)
+    if (p.x < 0 || p.x >= g_GameData.fWorldSize.w ||
+        p.y < 0 || p.y >= g_GameData.fWorldSize.h)
         return;
 
     Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt && pEntt->HasComponent<Transform>());
-
-    pEntt->GetComponent<Transform>()->SetPos(p);
-}
-
-//---------------------------------------------------------
-// setup a velocity of entity by ID
-//---------------------------------------------------------
-void UI_FacadeEngine::SetEnttVel(const EntityID id, const Vec2 vel)
-{
-    Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt && pEntt->HasComponent<Movement>());
+    Transform* t = pEntt->GetComponent<Transform>();
     
-    pEntt->GetComponent<Movement>()->SetVelocity(vel.x, vel.y);
+    assert(t);
+    t->SetPos(p);
 }
 
 //---------------------------------------------------------
@@ -256,9 +253,10 @@ void UI_FacadeEngine::SetEnttVel(const EntityID id, const Vec2 vel)
 void UI_FacadeEngine::SetEnttLocalSize(const EntityID id, const Vec2i sz)
 {
     Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt && pEntt->HasComponent<Transform>());
-
-    pEntt->GetComponent<Transform>()->SetLocalSize(sz);
+    Transform* t = pEntt->GetComponent<Transform>();
+    
+    assert(t);
+    t->SetLocalSize(sz);
 }
 
 //---------------------------------------------------------
@@ -267,9 +265,10 @@ void UI_FacadeEngine::SetEnttLocalSize(const EntityID id, const Vec2i sz)
 void UI_FacadeEngine::SetEnttScale(const EntityID id, const int scale)
 {
     Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt->HasComponent<Transform>());
-
-    pEntt->GetComponent<Transform>()->SetScale(scale);
+    Transform* t = pEntt->GetComponent<Transform>();
+    
+    assert(t);
+    t->SetScale(scale);
 }
 
 //---------------------------------------------------------
@@ -279,6 +278,8 @@ Vec2 UI_FacadeEngine::GetEnttPos(const EntityID id) const
 {
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
     const Transform* t = pEntt->GetComponent<Transform>();
+
+    assert(t);
     return t->GetPos();
 }
 
@@ -289,6 +290,8 @@ Vec2i UI_FacadeEngine::GetEnttLocalSize(const EntityID id) const
 {
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
     const Transform* t = pEntt->GetComponent<Transform>();
+
+    assert(t);
     return t->GetLocalSize();
 }
 
@@ -299,6 +302,8 @@ int UI_FacadeEngine::GetEnttScale(const EntityID id) const
 {
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
     const Transform* t = pEntt->GetComponent<Transform>();
+
+    assert(t);
     return t->GetScale();
 }
 
@@ -308,20 +313,22 @@ int UI_FacadeEngine::GetEnttScale(const EntityID id) const
 void UI_FacadeEngine::SetEnttVelocity(const EntityID id, const Vec2 vel)
 {
     Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt && pEntt->HasComponent<Movement>());
-
-    pEntt->GetComponent<Movement>()->SetVelocity(vel.x, vel.y);
+    Movement* m = pEntt->GetComponent<Movement>();
+    
+    assert(m);
+    m->SetVelocity(vel.x, vel.y);
 }
 
 //---------------------------------------------------------
 // get movement velocity of entity by id
 //---------------------------------------------------------
-void UI_FacadeEngine::GetEnttVelocity(const EntityID id, Vec2& vel)
+void UI_FacadeEngine::GetEnttVelocity(const EntityID id, Vec2& vel) const
 {
-    Entity* pEntt = g_EnttMgr.GetEntt(id);
-    assert(pEntt && pEntt->HasComponent<Movement>());
+    const Entity* pEntt = g_EnttMgr.GetEntt(id);
+    const Movement* m = pEntt->GetComponent<Movement>();
 
-    vel = pEntt->GetComponent<Movement>()->GetVelocity();
+    assert(m);
+    vel = m->GetVelocity();
 }
 
 //---------------------------------------------------------
@@ -380,8 +387,9 @@ void UI_FacadeEngine::SetLocale(const char* loc) const
 void UI_FacadeEngine::FocusCameraOnEntt(const EntityID id)
 {
     const Vec2 enttCenter = GetEnttCenter(id);
-    const Vec2 camOffset = Vec2Scale(g_GameState.viewportSize, 0.5f);
-    g_GameState.camPos = ToVec2i(Vec2Sub(enttCenter, camOffset));
+    const Vec2 newPos = { enttCenter.x - g_GameData.viewportSize.x * 0.5f,
+                          enttCenter.y - g_GameData.viewportSize.y * 0.5f };
+    SetCameraPos(newPos);
 }
 
 //*****************************************************************************

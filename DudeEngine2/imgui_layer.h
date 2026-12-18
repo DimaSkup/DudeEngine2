@@ -15,7 +15,8 @@
 #ifndef IMGUI_LAYER_H
 #define IMGUI_LAYER_H
 
-#include <imgui.h>
+// forward declaration (pointer use only)
+struct ImGuiContext;
 
 class ImGuiLayer
 {

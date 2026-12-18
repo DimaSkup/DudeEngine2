@@ -15,7 +15,7 @@
 #ifndef RECT_H
 #define RECT_H
 
-#include "vec.h"
+#include "vec2.h"
 
 struct Rect
 {

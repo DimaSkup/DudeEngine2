@@ -13,7 +13,6 @@
     Created:    by DimaSkup
 \**********************************************************************************/
 #include "game.h"
-#include "timer.h"
 
 int main(int argc, char* args[])
 {

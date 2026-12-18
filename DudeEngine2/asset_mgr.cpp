@@ -65,18 +65,25 @@ AssetMgr::~AssetMgr()
 //---------------------------------------------------------
 bool AssetMgr::Init()
 {
+    //
     // add a "dummy" animation
+    //
     TexID animTexId = INVALID_TEX_ID;
     uint16 frameTimeMs = 1;
     uint8 numFrames = 1;
     bool bLooped = true;
+    AddAnim("dummy_animation", animTexId, frameTimeMs, numFrames, bLooped);
 
-    // check size to prevent fuck up when we use the "invalid" texture to map texturing
+    //
+    // add a "dummy" texture
+    //
     const TexID invalidTexId = LoadTexture("invalid", "assets/images/common/invalid.png");
     const Vec2i invalidTexSz = g_AssetMgr.GetTexSize(invalidTexId);
+
+    assert(invalidTexId == INVALID_TEX_ID);
     assert(invalidTexSz.w == MAP_TILE_SIZE && invalidTexSz.h == MAP_TILE_SIZE);
 
-    AddAnim("dummy_animation", animTexId, frameTimeMs, numFrames, bLooped);
+
     LoadSound("dummy", "assets/sounds/dummy.wav");
     LoadWeapons("assets/common/weapons.cfg");
 
@@ -947,12 +954,13 @@ SoundID AssetMgr::LoadSound(const char* name, const char* path)
     assert(name && name[0] != '\0');
     assert(path && path[0] != '\0');
 
-    const char* errFmt = "can't load a sound (%s) from file: %s (%s)";
+    const char* errFmt = "can't load a sound (%s) from file: %s";
 
     // check the sound name
     if (strlen(name) >= MAX_LEN_SOUND_NAME)
     {
-        LogErr(LOG, errFmt, name, path, "name is too long");
+        LogErr(LOG, errFmt, name, path);
+        LogErr(LOG, "sound name '%s' is too long (max: %d)", name, MAX_LEN_SOUND_NAME);
         return INVALID_SOUND_ID;
     }
 
@@ -1142,7 +1150,8 @@ bool AssetMgr::LoadWeapons(const char* filepath)
         // read in and save weapon's params
         strcpy(wpnNames_[id].name, wpnName);
         weapons_[id].id           = id;
-        weapons_[id].cooldownSec  = FileReadFlt(fp, "cooldown_sec:");
+
+        weapons_[id].cooldownSec  = FileReadFloat(fp, "cooldown_sec:");
         weapons_[id].attackRadius = FileReadInt(fp, "attack_radius:");
         weapons_[id].damage       = FileReadInt(fp, "damage:");
 

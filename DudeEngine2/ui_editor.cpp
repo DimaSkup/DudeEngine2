@@ -19,14 +19,17 @@
 #include "ui_editor_tilemap.h"
 #include "ui_editor_entts.h"
 #include "ui_noise_gen.h"
-#include "game_state.h"
+#include "game_data.h"
 #include "entity.h"
 #include "texture.h"
 #include "collision.h"
 #include "file_sys.h"
 #include "color.h"
+#include "input.h"
+#include "camera.h"
 
 #include "ui_ed_state.h"
+#include "ui_utils.h"
 
 #include <assert.h>
 #include <imgui.h>
@@ -82,13 +85,14 @@ void UI_Editor::RenderViewport(Texture* pSceneViewport)
     const ImVec2        winSz = ImGui::GetWindowSize();
 
     // save viewport params for later use in editors
-    g_GameState.viewportTopLeft = { winMin.x, winMin.y };
-    g_GameState.viewportSize    = { winSz.x, winSz.y };
+    g_GameData.viewportTopLeft = { winMin.x, winMin.y };
+    g_GameData.viewportSize    = { winSz.x, winSz.y };
 
     // is viewport hovered by mouse cursor?
-    const Rect winRect = { winMin.x, winMax.x, winMin.y, winMax.y };
-    const Vec2   mouse = ToVec2(g_GameState.mousePos);
-    g_EditorState.bSceneViewportHovered = CollisionRectPoint(winRect, mouse);
+    const Rect  winRect = { winMin.x, winMax.x, winMin.y, winMax.y };
+    const Mouse&      m = GetMouseState();
+    const Vec2 mousePos = ToVec2({ m.px, m.py });
+    g_EditorState.bSceneViewportHovered = CollisionRectPoint(winRect, mousePos);
 
     // render viewport image
     const ImVec2 imgSz = ImVec2(pSceneViewport->w, pSceneViewport->h);
@@ -179,6 +183,12 @@ void UI_Editor::DrawDebugEd()
         DrawCameraControl();
         DrawRenderingControl();
         DrawLocalesControl();
+
+        if (ImGui::TreeNode("AI"))
+        {
+            ImGui::TreePop();
+            ImGui::Separator();
+        }
     }
     ImGui::EndChild();
 }
@@ -425,12 +435,13 @@ void UI_Editor::ModifyMapTile(Vec2i pos)
 //---------------------------------------------------------
 void UI_Editor::DrawCommonInfo()
 {
-    GameState&    s = g_GameState;
-    const float fps = ImGui::GetIO().Framerate;
+    const GameData& data = g_GameData;
+    const ImGuiIO&    io = ImGui::GetIO();
+    const Mouse&   mouse = GetMouseState();
 
     ImGui::Text("Level: %s", g_pFacadeEngine->GetGameLevelName());
-    ImGui::Text("FPS: %.1f", fps);
-    ImGui::Text("Frame time: %.3f ms", 1000.0f / fps);
+    ImGui::Text("FPS: %.1f", io.Framerate);
+    ImGui::Text("Frame time: %.3f ms", 1000.0f / io.Framerate);
 
     ImGui::Separator();
 
@@ -441,11 +452,11 @@ void UI_Editor::DrawCommonInfo()
         ImGui::Text("Rendered %s elems: %u", s_LayerNames[i], numRenderedItems);
     }
 
-    ImGui::Text("Window size: %dx%d",      s.wndSize.w,    s.wndSize.y);
-    ImGui::Text("Mouse window pos: %d:%d", s.mousePos.w,   s.mousePos.y);
-    ImGui::Text("Mouse world pos: %d:%d",  s.mousePosW.x,  s.mousePosW.y);
-    ImGui::Text("Camera world pos: %d:%d", s.camPos.x,     s.camPos.y);
-    ImGui::Text("World size: %d:%d",       s.iWorldSize.w, s.iWorldSize.h);
+    ImGui::Text("Window size: %dx%d",      data.wndSize.w,    data.wndSize.y);
+    ImGui::Text("Mouse window pos: %d:%d", mouse.px,          mouse.py);
+    ImGui::Text("Mouse world pos: %d:%d",  data.mousePosW.x,  data.mousePosW.y);
+    ImGui::Text("Camera world pos: %d:%d", GetCameraPos().x,  GetCameraPos().y);
+    ImGui::Text("World size: %d:%d",       data.iWorldSize.w, data.iWorldSize.h);
 
     ImGui::Separator();
 }
@@ -457,11 +468,18 @@ void UI_Editor::DrawPlayerInfo()
 {
     if (ImGui::TreeNode("Player Info"))
     {
-        GameState& s = g_GameState;
+        GameData& s = g_GameData;
+        bool bState = false;
 
-        ImGui::Text    ("Player pos: %d:%d",          s.iPlayerPos.x, s.iPlayerPos.y);
-        ImGui::Checkbox("Player invisible to enemy", &s.bPlayerInvisibleToEnemy);
-        ImGui::Checkbox("Player is immortal",        &s.bPlayerImmortal);
+        ImGui::Text("Player pos: %.1f, %.1f", s.playerPos.x, s.playerPos.y);
+
+        bState = s.bPlayerInvisibleToEnemy;
+        if (ImGui::Checkbox("Player invisible to enemy", &bState))
+            s.bPlayerInvisibleToEnemy = bState;
+
+        bState = s.bPlayerImmortal;
+        if (ImGui::Checkbox("Player is immortal", &bState))
+            s.bPlayerImmortal = bState;
 
         ImGui::TreePop();
         ImGui::Separator();
@@ -476,13 +494,17 @@ void UI_Editor::DrawFogControl()
     if (ImGui::TreeNode("Fog"))
     {
         const EntityID fogId = g_pFacadeEngine->GetEnttId("fog");
+        bool bState = false;
 
         if (fogId == INVALID_ENTT_ID)
             return;
 
-        ImGui::Checkbox("Show fog", &g_GameState.bShowFog);
+        // show/hide
+        bState = g_GameData.bShowFog;
+        if (ImGui::Checkbox("Show fog", &bState))
+            g_GameData.bShowFog = bState;
 
-        // setup fog color
+        // setup color
         Color c = g_pFacadeEngine->GetEnttColor(fogId);
         const ImVec4 fogColor = ImGui::ColorConvertU32ToFloat4(c.rgba);
 
@@ -492,7 +514,7 @@ void UI_Editor::DrawFogControl()
             g_pFacadeEngine->SetEnttColor(fogId, c);
         }
 
-        // setup position, size, scale
+        // setup transformation
         Vec2 pos = { 0,0 };
         Vec2i sz = { 0,0 };
         Vec2 vel = { 0,0 };
@@ -523,22 +545,42 @@ void UI_Editor::DrawFogControl()
 //---------------------------------------------------------
 void UI_Editor::DrawCameraControl() 
 {
-    GameState& s = g_GameState;
+    GameData& s = g_GameData;
 
     if (ImGui::TreeNode("Camera"))
     {
+        bool bState = false; 
 
-        ImGui::Text("Camera pos: %d:%d",           s.camPos.x, s.camPos.y);
-        ImGui::Text("Camera size: %d:%d",          s.camSize.w, s.camSize.h);
+        ImGui::Text("Camera pos: %d:%d",  GetCameraPos().x, GetCameraPos().y);
+        ImGui::Text("Camera size: %d:%d", GetCameraSize().w, GetCameraSize().h);
 
-        ImGui::DragInt2("Camera padding:",        &s.camPadding.x);
-        ImGui::DragFloat("Shake increment",       &s.camShakeInc, 0.01f);
-        ImGui::DragFloat("Shake max angle",       &s.camShakeMaxAngle, 0.01f);
-        ImGui::DragFloat("Shake max offset",      &s.camShakeMaxOffset, 0.01f);
-        ImGui::DragFloat("Asymptotic avg weight", &s.camAsymptoticAvgWeight, 0.01f);
+        Vec2i pad = GetCameraPadding();
+        if (ImGui::DragInt2("Camera padding:", &pad.x))
+            SetCameraPadding(pad);
 
-        ImGui::Checkbox("Shaking",                &s.bUseCamShaking);
-        ImGui::Checkbox("Smooth move",            &s.bUseSmoothCamMove);
+        float shakeInc = GetCameraShakeIncrement();
+        if (ImGui::DragFloat("Shake increment", &shakeInc, 0.01f))
+            SetCameraShakeIncrement(shakeInc);
+
+        float shakeAngle = GetCameraShakeMaxAngle();
+        if (ImGui::DragFloat("Shake max angle", &shakeAngle, 0.01f))
+            SetCameraShakeMaxAngle(shakeAngle);
+
+        float shakeOffsetMaxMag = GetCameraShakeMaxOffsetMag();
+        if (ImGui::DragFloat("Shake max offset", &shakeOffsetMaxMag, 0.01f))
+            SetCameraShakeMaxOffsetMag(shakeOffsetMaxMag);
+
+        float avgWeight = GetCameraAsymptoticAvgWeight();
+        if (ImGui::DragFloat("Asymptotic avg weight", &avgWeight, 0.01f))
+            SetCameraAsymptoticAvgWeight(avgWeight);
+
+        bState = IsCameraShaking();
+        if (ImGui::Checkbox("Shaking", &bState))
+            EnableCameraShaking(bState);
+
+        bState = IsCameraSmoothMove();
+        if (ImGui::Checkbox("Smooth move", &bState))
+            EnableCameraSmoothMove(bState);
         
         ImGui::TreePop();
         ImGui::Separator();
@@ -552,10 +594,30 @@ void UI_Editor::DrawRenderingControl()
 {
     if (ImGui::TreeNode("Rendering layers and layout"))
     {
-        ImGui::Checkbox("Show colliders",    &g_GameState.bShowColliders);
-        ImGui::Checkbox("Show triggers",     &g_GameState.bShowTriggers);
-        ImGui::Checkbox("Show screen grid",  &g_GameState.bShowScreenDbgGrid);
-        ImGui::Checkbox("Show attack range", &g_GameState.bShowAttackRange);
+        bool bState = g_GameData.bShowColliders;
+        if (ImGui::Checkbox("Show colliders", &bState))
+            g_GameData.bShowColliders = bState;
+
+        bState = g_GameData.bShowTriggers;
+        if (ImGui::Checkbox("Show triggers", &bState))
+            g_GameData.bShowTriggers = bState;
+
+        bState = g_GameData.bShowScreenDbgGrid;
+        if (ImGui::Checkbox("Show screen grid", &bState))
+            g_GameData.bShowScreenDbgGrid = bState;
+
+        bState = g_GameData.bShowAttackRange;
+        if (ImGui::Checkbox("Show attack range", &bState))
+            g_GameData.bShowAttackRange = bState;
+
+        bState = g_GameData.bShowEnemyVisRange;
+        if (ImGui::Checkbox("Show enemy visibility range", &bState))
+            g_GameData.bShowEnemyVisRange = bState;
+
+        bState = g_GameData.bDebugAINavigation;
+        if (ImGui::Checkbox("Show AI grid", &bState))
+            g_GameData.bDebugAINavigation = bState;
+
 
         for (int i = 0; i < NUM_LAYERS; ++i)
         {
@@ -591,7 +653,6 @@ void UI_Editor::DrawLocalesControl()
 
             if (ImGui::Selectable(locale, &bSelected))
             {
-                // set only if differs
                 if (strcmp(locale, currLocale) != 0)
                 {
                     g_pFacadeEngine->SetLocale(availLocales[i]);

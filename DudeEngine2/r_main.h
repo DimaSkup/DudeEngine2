@@ -17,10 +17,16 @@
 
 #include "types.h"
 #include "color.h"
-#include "vec.h"
+#include "vec2.h"
 #include "texture.h"
+#include "r_list.h"
 #include <SDL.h>
 
+
+//to make code easier to read
+static const uint32 NO_FLIP = 0;                    // flip mode for sprites (no flip)
+static const Vec2i* NO_ROTATION_CENTER = NULL;      // rotate around this center (no center)
+static const float NO_ROTATION = 0.0f;              // rotation angle (no rotation)
 
 //---------------------------------------------------------
 // all the rendering specific stuff is here
@@ -57,6 +63,8 @@ public:
     void           RenderPresent();
                    
     void           SetRenderDrawBlendMode(const eBlendMode mode);
+
+    void           SetDrawColor(const Color c);
     void           SetDrawColor(const uint8 r, const uint8 g, const uint8 b, const uint8 a);
                    
     void           SetDrawScale(const uint8 s);
@@ -70,16 +78,21 @@ public:
                    
     void           DrawPixel(int x, int y);
     void           DrawLine(int x1, int y1, int x2, int y2);
+
     void           DrawCircle(int cx, int cy, int r);
+    void           DrawCircleFill(int cx, int cy, int r);
 
+    void           DrawElipse(int cx, int cy, int a, int b);
 
-    void DrawRect(Texture* pTex,
-                  const Recti& srcRect,
-                  const Recti& dstRect,
-                  const Color rgba,
-                  const uint32 flip,
-                  const Vec2i* center,
-                  const float angle);
+    void           DrawRect(Texture* pTex,
+                            const Recti& srcRect,
+                            const Recti& dstRect,
+                            const Color rgba,
+                            const uint32 flip,
+                            const Vec2i* rotationCenter,
+                            const float angle);
+
+    void DrawRenderItems(const cvector<RenderItem>& items);
 
 public:
     SDL_Window*    pWindow_;

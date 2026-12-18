@@ -225,6 +225,15 @@ void SaveEnemy(FILE* fp, const Entity* pEntt)
 
     PrintOffset(fp, 3);
     fprintf(fp, "type: %s\n", pEnemy->GetTypeAsStr());
+
+    PrintOffset(fp, 3);
+    fprintf(fp, "attack_radius: %d\n", pEnemy->GetAttackRadius());
+
+    PrintOffset(fp, 3);
+    fprintf(fp, "speed: %d\n", pEnemy->GetSpeed());
+
+    PrintOffset(fp, 3);
+    fprintf(fp, "visibility_radius: %d\n", pEnemy->GetVisibilityRadius());
 }
 
 //---------------------------------------------------------
@@ -294,7 +303,7 @@ void SaveCollider(FILE* fp, const Entity* pEntt)
     }
     else if (colType == COLLIDER_CIRCLE)
     {
-        const Vec2i center = collider->GetCenter();   // center of circle relatively to the top-left corner of entity
+        const Vec2i center = collider->GetCenterL();   // center of circle relatively to the top-left corner of entity
 
         PrintOffset(fp, 3);
         fprintf(fp, "center: %d %d\n", center.x, center.y);
@@ -574,7 +583,7 @@ void ReadElementUiTransformParams(FILE* fp, Vec2& outPos, Vec2i& outSize, int& o
 {
     // we have to calc transformation relatively to the screen size (fullscreen)
     // not window size (which can be smaller for the editor mode)
-    const Vec2 wndSz = ToVec2(g_GameState.screenSize);
+    const Vec2 wndSz = ToVec2(g_GameData.screenSize);
 
     int count = 0;
     char buffer[128];
@@ -749,7 +758,8 @@ void LoadMovement(FILE* fp, Entity* pEntt)
     assert(fp && pEntt);
     assert(!pEntt->HasComponent<Movement>());
 
-    const Vec2 v = FileReadFlt2(fp, "velocity:");
+    Vec2 v;
+    FileReadFloat2(fp, "velocity:", &v.x);
     pEntt->AddComponent<Movement>(v.x, v.y);
 }
 
@@ -946,49 +956,36 @@ void LoadKeyboard(FILE* fp, Entity* pEntt)
     assert(fp && pEntt);
 
     int count = 0;
-    char buffer[128];
-    char keyBind[NUM_KEY_TYPES][32];
-    memset(keyBind, 0, sizeof(keyBind));
+    char buf[128];
+    KeyBindings keyBindings;
 
-    while (fgets(buffer, sizeof(buffer), fp))
+    while (fgets(buf, sizeof(buf), fp))
     {
         // we've done
-        if (buffer[2] == '}')
+        if (buf[2] == '}')
             break;
-
-        // +3 to skip '\t' symbols
-        const char* buf = buffer + 3;
 
         char keyType[32];
         char keyName[32];
 
-        count = sscanf(buf, "%s %s", keyType, keyName);
+        // +3 to skip '\t' symbols
+        count = sscanf(buf+3, "%s %s", keyType, keyName);
         assert(count == 2);
 
         // skip ':' symbol at the end
         keyType[strlen(keyType)-1] = '\0';
 
-        // find binding
+        // find a binding slot
         for (int i = 0; i < NUM_KEY_TYPES; ++i)
         {
             if (strcmp(keyType, s_KeyTypeNames[i]) != 0)
                 continue;
 
-            strcpy(keyBind[i], keyName);
+            keyBindings.codes[i] = GetKeycodeByName(keyName);
         }
     }
 
-    // all bindings are valid?
-    for (int i = 0; i < NUM_KEY_TYPES; ++i)
-    {
-        assert(keyBind[i][0] != '\0');
-    }
-
-    
-    pEntt->AddComponent<Keyboard>(keyBind[KEY_PLAYER_UP],
-                                  keyBind[KEY_PLAYER_LEFT],
-                                  keyBind[KEY_PLAYER_DOWN],
-                                  keyBind[KEY_PLAYER_RIGHT]);
+    pEntt->AddComponent<Keyboard>(keyBindings);
 }
 
 //---------------------------------------------------------
@@ -1003,7 +1000,7 @@ void LoadEnemy(FILE* fp, Entity* pEntt)
     char key[32];
     char value[32];
     int count = 0;
-    eEnemyType enemyType = eEnemyType(-1);
+    EnemyInitParams params;
 
     while (fgets(buf, sizeof(buf), fp))
     {
@@ -1017,11 +1014,23 @@ void LoadEnemy(FILE* fp, Entity* pEntt)
 
         if (strcmp(key, "type:") == 0)
         {
-            enemyType = Enemy::GetTypeByTypeName(value);
+            params.type = Enemy::GetTypeByTypeName(value);
+        }
+        else if (strcmp(key, "attack_radius:") == 0)
+        {
+            params.attackRadius = atoi(value);
+        }
+        else if (strcmp(key, "speed:") == 0)
+        {
+            params.speed = atoi(value);
+        }
+        else if (strcmp(key, "visibility_radius:") == 0)
+        {
+            params.visibilityRadius = atoi(value);
         }
     }
 
-    pEntt->AddComponent<Enemy>(enemyType);
+    pEntt->AddComponent<Enemy>(params);
 }
 
 //---------------------------------------------------------
@@ -1047,10 +1056,8 @@ void LoadDamage(FILE* fp, Entity* pEntt)
     assert(fp && pEntt);
     assert(!pEntt->HasComponent<Damage>());
 
-    const float cooldownSec = FileReadFlt(fp, "cooldown_max_sec:");
-    const float      damage = FileReadFlt(fp, "damage:");
-
-    pEntt->AddComponent<Damage>(cooldownSec, damage);
+    pEntt->AddComponent<Damage>(FileReadFloat(fp, "cooldown_max_sec:"), 
+                                FileReadFloat(fp, "damage:"));
 }
 
 //---------------------------------------------------------
@@ -1062,39 +1069,34 @@ void LoadCollider(FILE* fp, Entity* pEntt)
     assert(!pEntt->HasComponent<Collider>());
 
     int count = 0;
-    int bSolid = 0;
     char colliderTypeName[64];
-    eColliderType colType = NUM_COLLIDER_TYPES;
+    ColliderInitParams colliderParams;
 
     // read in a type of collider
     FileReadStr(fp, "type:", colliderTypeName);
-    colType = Collider::GetTypeByName(colliderTypeName);
+    colliderParams.type = Collider::GetTypeByName(colliderTypeName);
 
     // if true - we can't move through this collider
-    bSolid = FileReadInt(fp, "is_solid:");
+    colliderParams.bSolid = (bool)FileReadInt(fp, "is_solid:");
 
     // according to collider's type we read in its params
-    if (colType == COLLIDER_BOX)
+    if (colliderParams.type == COLLIDER_BOX)
     {
-        const Vec2i p  = FileReadInt2(fp, "pos:");
-        const Vec2i sz = FileReadInt2(fp, "size:");
-
-        Collider& c = pEntt->AddComponent<Collider>(p, sz);
-        c.SetSolid(bSolid);
+        FileReadInt2(fp, "pos:",  &colliderParams.pos.x);
+        FileReadInt2(fp, "size:", &colliderParams.size.x);
     }
-    else if (colType == COLLIDER_CIRCLE)
+    else if (colliderParams.type == COLLIDER_CIRCLE)
     { 
-        Vec2i center = FileReadInt2(fp, "center:");
-        int   radius = FileReadInt(fp, "radius:");
-
-        Collider& c = pEntt->AddComponent<Collider>(center, radius);
-        c.SetSolid(bSolid);
+        FileReadInt2(fp, "center:", &colliderParams.pos.x);
+        FileReadInt(fp,  "radius:", &colliderParams.radius);
     }
     else
     {
-        LogErr(LOG, "unknown type (%d) of collider for entt (%s)", (int)colType, pEntt->GetName());
+        LogErr(LOG, "unknown type (%d) of collider for entt (%s)", (int)colliderParams.type, pEntt->GetName());
         return;
     }
+
+    Collider& c = pEntt->AddComponent<Collider>(colliderParams);
 }
 
 //---------------------------------------------------------
@@ -1264,9 +1266,7 @@ void LoadLifeTimer(FILE* fp, Entity* pEntt)
     assert(fp && pEntt);
     assert(!pEntt->HasComponent<LifeTimer>());
 
-    const float t = FileReadFlt(fp, "life_time:");
-    assert(t > 0);
-
+    const float t = FileReadFloat(fp, "life_time:");
     pEntt->AddComponent<LifeTimer>(t);
 }
 

@@ -15,7 +15,7 @@
 #ifndef UI_EDITOR_TILEMAP_H
 #define UI_EDITOR_TILEMAP_H
 
-#include "vec.h"
+#include "vec2.h"
 
 class UI_EditorTilemap
 {
@@ -24,7 +24,7 @@ public:
 
     void Render();
 
-    inline Vec2i GetSelectedTileIdx() const
+    Vec2i GetSelectedTileIdx() const
     {
         return { selectedItemIdx_ % numTilesCols_, selectedItemIdx_ / numTilesCols_ };
     }
@@ -49,10 +49,8 @@ private:
     float iconSpacing_ = 8;
     float layoutItemSpacing_ = 0;
 
-    float layoutItemSizeX_ = 0;
-    float layoutItemSizeY_ = 0;
-    float layoutItemStepX_ = 0;
-    float layoutItemStepY_ = 0;
+    Vec2 layoutItemSize_;
+    Vec2 layoutItemStep_;
 
     float layoutSelectableSpacing_ = 0;
     float layoutOuterPadding_ = 0;

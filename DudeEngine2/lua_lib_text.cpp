@@ -14,7 +14,7 @@
 \**********************************************************************************/
 #include "lua_lib_text.h"
 #include "ui_text_mgr.h"
-#include "game_state.h"
+#include "game_data.h"
 #include <assert.h>
 
 
@@ -105,7 +105,7 @@ static int SetPosPercent(lua_State* L)
     assert(percentX >= -100.0f && percentX <= 100.0f);
     assert(percentY >= -100.0f && percentY <= 100.0f);
 
-    const Vec2i wndSz = g_GameState.wndSize;
+    const Vec2i wndSz = g_GameData.wndSize;
 
     const Vec2i offset = ToVec2i({
         (float)wndSz.w * percentX * 0.01f,
@@ -134,11 +134,12 @@ static int SetPosFixed(lua_State* L)
     int px = (int)luaL_checkinteger(L, 1);
     int py = (int)luaL_checkinteger(L, 2);
 
-    const Vec2i& wndSz = g_GameState.wndSize;
+    const Vec2i& wndSz = g_GameData.wndSize;
     assert(px >= -wndSz.w && px <= wndSz.w);
     assert(py >= -wndSz.h && py <= wndSz.h);
 
     // if position is negative then we go in opposite direction (right=>left, bottom=>top)
+    // ... like offset from another side
     if (px < 0)
         px = wndSz.w + px;
 
@@ -146,7 +147,6 @@ static int SetPosFixed(lua_State* L)
         py = wndSz.h + py;
 
     g_Text.SetPos(px, py);
-
     return 0;   // number of results
 }
 

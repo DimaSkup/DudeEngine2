@@ -23,7 +23,7 @@
 
 
 //-----------------------------------------------
-// constants, enums, static data
+// constants, enums, static data, etc.
 //-----------------------------------------------
 constexpr int DEFAULT_COLLIDER_BOX_SIZE = 50;
 constexpr int DEFAULT_COLLIDER_CIRCLE_RADIUS = 50;
@@ -41,6 +41,15 @@ static const char* s_ColliderTypesNames[] =
     "circle",
 };
 
+struct ColliderInitParams
+{
+    eColliderType type;
+    Vec2i         pos;              // for box it's a top-left corner; for circle it's a center
+    Vec2i         size;             // is used if type is a box
+    int           radius;           // is used if type is a circle
+    bool          bSolid;
+};
+
 //-----------------------------------------------
 // component:  Collider
 //-----------------------------------------------
@@ -50,8 +59,7 @@ public:
 
     Collider();
     Collider(const Collider* c);
-    Collider(Vec2i pos, Vec2i size);
-    Collider(Vec2i center, int radius);
+    Collider(const ColliderInitParams& params);
     
     //-----------------------------------------------------
 
@@ -109,10 +117,8 @@ public:
 
     //-----------------------------------------------------
     
-    Vec2i GetCenter(void) const
-    {
-        return { circle_.cx, circle_.cy };
-    }
+    Vec2i GetCenterL(void) const;
+    Vec2i GetCenterW(void) const;
 
     //-----------------------------------------------------
 

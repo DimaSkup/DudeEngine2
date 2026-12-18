@@ -14,10 +14,13 @@
     Created:  08.08.2026 by DimaSkup
 \**********************************************************************************/
 #include "lua_lib_game.h"
-#include "game_state.h"
+#include "game_data.h"
 #include "game.h"
+#include "event_mgr.h"
+#include "camera.h"
+#include "timer.h"
 #include <assert.h>
-#include <stdlib.h>
+
 
 
 // the library name
@@ -25,8 +28,8 @@ static const char* s_LibName = "game";
 
 inline Game* GetGame()
 {
-    assert(g_GameState.pGame && "a ptr to the game instance == NULL");
-    return (Game*)g_GameState.pGame;
+    assert(g_GameData.pGame != nullptr);
+    return (Game*)g_GameData.pGame;
 }
 
 //---------------------------------------------------------
@@ -49,7 +52,7 @@ static int GetCurrLevelName(lua_State* L)
 static int SetCameraShake(lua_State* L)
 {
     assert(L);
-    g_GameState.camShake = (float)luaL_checknumber(L, 1);
+    SetCameraShakeFactor((float)luaL_checknumber(L, 1));
     return 0;   // number of results
 }
 
@@ -60,11 +63,9 @@ static int GetRandPosInVisWorld(lua_State* L)
 {
     assert(L);
 
-    int px = rand() % g_GameState.camSize.w + g_GameState.camPos.x;
-    int py = rand() % g_GameState.camSize.h + g_GameState.camPos.y;
-
-    lua_pushinteger(L, px);
-    lua_pushinteger(L, py);
+    const Vec2i p = GetRandPosWithinCamera();
+    lua_pushinteger(L, p.x);
+    lua_pushinteger(L, p.y);
     return 2;   // number of results
 }
 
@@ -96,37 +97,50 @@ static int WorldToScreen(lua_State* L)
 
 //---------------------------------------------------------
 // return an identifier of entity related to game event
-// (for instance: entity has activated a trigger so we will heal/damage this entity)
+// (for instance: heal/damage this entity)
 //---------------------------------------------------------
 static int GetEventDataEnttId(lua_State* L)
 {
     assert(L);
-    const EventData* pData = GetGame()->GetEventMgr()->GetEventData();
+    const EventData* pData = g_EventMgr.GetEventData();
     assert(pData);
-    lua_pushinteger(L, pData->enttId);
+    lua_pushinteger(L, pData->receiverId);
     return 1;   // number of results
 }
 
 //---------------------------------------------------------
-// when trigger runs some event we want to know an ID of this trigger (entity)
+// some entity may trigger the event, so we want to know who it was
+// (for instance: entity kill some another entity; who is killer?)
 //---------------------------------------------------------
 static int GetEventDataTriggeredBy(lua_State* L)
 {
     assert(L);
-    const EventData* pData = GetGame()->GetEventMgr()->GetEventData();
+    const EventData* pData = g_EventMgr.GetEventData();
     assert(pData);
-    lua_pushinteger(L, pData->triggeredBy);
+    lua_pushinteger(L, pData->senderId);
     return 1;   // number of results
 }
 
 //---------------------------------------------------------
-// return 2 floats (vec2) related to game event
+// return 1 integer from the data related to a game event (event which is currently handles)
+//---------------------------------------------------------
+static int GetEventDataInt(lua_State* L)
+{
+    assert(L);
+    const EventData* pData = g_EventMgr.GetEventData();
+    assert(pData);
+    lua_pushinteger(L, pData->ix);
+    return 1;   // number of results
+}
+
+//---------------------------------------------------------
+// return 2 floats (vec2) related to game event (event which is currently handles)
 // (for instance: entity is moving so we want to know its direction)
 //---------------------------------------------------------
 static int GetEventDataVec2(lua_State* L)
 {
     assert(L);
-    const EventData* pData = GetGame()->GetEventMgr()->GetEventData();
+    const EventData* pData = g_EventMgr.GetEventData();
     assert(pData);
     lua_pushnumber(L, pData->fx);
     lua_pushnumber(L, pData->fy);
@@ -138,7 +152,7 @@ static int GetEventDataVec2(lua_State* L)
 static int GetGameTime(lua_State* L)
 {
     assert(L);
-    lua_pushnumber(L, g_GameState.gameTime);
+    lua_pushnumber(L, Sys_GameTime());
     return 1;   // number of results
 }
 
@@ -147,8 +161,25 @@ static int GetGameTime(lua_State* L)
 static int GetDeltaTime(lua_State* L)
 {
     assert(L);
-    lua_pushnumber(L, g_GameState.deltaTime);
+    lua_pushnumber(L, Sys_DeltaTime());
     return 1;   // number of results
+}
+
+//---------------------------------------------------------
+
+static int SwitchGameState(lua_State* L)
+{
+    const int state = (int)luaL_checkinteger(L, 1);
+    GetGame()->SwitchGameState((eGameState)state);
+    return 0;   // number of results
+}
+
+//---------------------------------------------------------
+
+static int QuitGame(lua_State* L)
+{
+    g_GameData.bRunning = false;    // on the next frame in the main game loop we will check this flag and shutdown the engine
+    return 0;   // number of result
 }
 
 //---------------------------------------------------------
@@ -156,19 +187,24 @@ static int GetDeltaTime(lua_State* L)
 //---------------------------------------------------------
 static const struct luaL_Reg s_LibFunx[] =
 {
-    {"GetCurrLevelName",     GetCurrLevelName},
-
-    {"SetCameraShake",       SetCameraShake},
-    {"GetGameTime",          GetGameTime},
-    {"GetDeltaTime",         GetDeltaTime},
-    {"GetRandPosInVisWorld", GetRandPosInVisWorld},
-    {"WantLoadLevel",        WantLoadLevel},       
-    {"WorldToScreen",        WorldToScreen},
+    {"GetCurrLevelName",        GetCurrLevelName},
+                                
+    {"SetCameraShake",          SetCameraShake},
+    {"GetGameTime",             GetGameTime},
+    {"GetDeltaTime",            GetDeltaTime},
+    {"GetRandPosInVisWorld",    GetRandPosInVisWorld},
+    {"WantLoadLevel",           WantLoadLevel},       
+    {"WorldToScreen",           WorldToScreen},
 
     // get event related data
     {"GetEventDataEnttId",      GetEventDataEnttId},
     {"GetEventDataTriggeredBy", GetEventDataTriggeredBy},
+    {"GetEventDataInt",         GetEventDataInt},
     {"GetEventDataVec2",        GetEventDataVec2},
+
+    // switchers btw engine modes
+    {"SwitchGameState",         SwitchGameState},
+    {"QuitGame",                QuitGame},
 
     {NULL, NULL}
 };

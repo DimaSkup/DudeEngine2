@@ -15,16 +15,46 @@
 #ifndef FILE_H
 #define FILE_H
 
-#include "log.h"
-#include "vec.h"
 #include <stdio.h>
-#include <assert.h>
 
 
 //*****************************************************************************
 //                               READERS
 //*****************************************************************************
 
+void ReadFloat     (const char* buf, const char* fmt, float* outFloat);
+void ReadFloat2    (const char* buf, const char* fmt, float* vec2);
+void ReadFloat3    (const char* buf, const char* fmt, float* vec3);
+void ReadFloat4    (const char* buf, const char* fmt, float* vec4);
+
+void FileReadStr   (FILE* fp, const char* key, char* outStr);
+
+void FileReadInt(FILE* fp, const char* key, int* outInt);
+void FileReadInt2  (FILE* fp, const char* key, int* v);
+
+void FileReadUint4 (FILE* fp, const char* key, unsigned int* v);
+
+void FileReadFloat(FILE* fp, const char* key, float* outFlt);
+void FileReadFloat2(FILE* fp, const char* key, float* vec2);
+void FileReadFloat3(FILE* fp, const char* key, float* vec3);
+void FileReadFloat4(FILE* fp, const char* key, float* vec4);
+
+
+float FileReadFloat(FILE* fp, const char* key);
+int   FileReadInt  (FILE* fp, const char* key);
+
+
+//*****************************************************************************
+//                              WRITERS
+//*****************************************************************************
+
+//---------------------------------------------------------
+// push tabs into a file according to the level
+//---------------------------------------------------------
+void PrintOffset(FILE* fp, int level);
+
+
+#if 0
 //---------------------------------------------------------
 // Desc:  read in a pair [key => string_value] from a file
 // Args:  key - expected key of the field
@@ -137,25 +167,7 @@ inline Vec2i FileReadInt2(FILE* fp, const char* key)
 
     return v;
 }
-
-
-//*****************************************************************************
-//                              WRITERS
-//*****************************************************************************
-
-//---------------------------------------------------------
-// push tabs into a file according to the level
-//---------------------------------------------------------
-inline void PrintOffset(FILE* fp, int level)
-{
-    assert(fp && level >= 0);
-
-    while (level > 0)
-    {
-        fputc('\t', fp);
-        --level;
-    }
-}
+#endif
 
 
 #endif

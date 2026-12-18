@@ -15,7 +15,7 @@
 #include "lua_lib_entity.h"
 #include "types.h"
 #include "entity_mgr.h"
-#include "game_state.h"
+#include "frustum_cull.h"
 #include "game.h"
 #include "asset_mgr.h"
 
@@ -42,8 +42,8 @@ static const char* s_LibName = "entity";
 //---------------------------------------------------------
 inline Game* GetGame()
 {
-    assert(g_GameState.pGame && "a ptr to the game instance == NULL");
-    return (Game*)g_GameState.pGame;
+    assert(g_GameData.pGame && "a ptr to the game instance == NULL");
+    return (Game*)g_GameData.pGame;
 }
 
 //---------------------------------------------------------
@@ -403,11 +403,9 @@ static int AddTriggerMultiple(lua_State* L)
     TriggerInitParams params;
     memset(&params, 0, sizeof(params));
 
-    const EventMgr* pEventMgr = GetGame()->GetEventMgr();
-
-    params.onEnter               = pEventMgr->GetEventIdByName(eventOnEnter);
-    params.onCollide             = pEventMgr->GetEventIdByName(eventOnCollide);
-    params.onLeave               = pEventMgr->GetEventIdByName(eventOnLeave);
+    params.onEnter               = g_EventMgr.GetEventIdByName(eventOnEnter);
+    params.onCollide             = g_EventMgr.GetEventIdByName(eventOnCollide);
+    params.onLeave               = g_EventMgr.GetEventIdByName(eventOnLeave);
     params.type                  = TRIGGER_MULTIPLE;
     params.bTriggersOnlyByPlayer = bTriggersOnlyByPlayer;
 
@@ -538,7 +536,10 @@ static int GetWpnRadius(lua_State* L)
     // enemy
     else
     {
-        radius = Enemy::ATTACK_RADIUS;
+        const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+        assert(pEnemy);
+
+        radius = pEnemy->GetAttackRadius();
     }
 
     lua_pushnumber(L, radius);
@@ -551,11 +552,8 @@ static int GetWpnRadius(lua_State* L)
 static int DamageEnemiesInRange(lua_State* L)
 {
     // gather closest enemies and damage them
-    cvector<EntityID> enemiesToAttack;
-    enemiesToAttack.reserve(16);
-
-    Game* pGame = GetGame();
-    const cvector<EntityID>& visEnemies = pGame->GetVisEnemies();
+    //cvector<EntityID> enemiesToAttack;
+    //enemiesToAttack.reserve(16);
 
     const float damage          = (float)luaL_checknumber(L, 1);
     const float attackCX        = (float)luaL_checknumber(L, 2);
@@ -567,30 +565,21 @@ static int DamageEnemiesInRange(lua_State* L)
 
 
     // get only enemies in attack range
+    const cvector<EntityID>& visEnemies = GetVisibleEnemies();
+
     for (index i = 0; i < visEnemies.size(); ++i)
     {
-        const EntityID enttId = visEnemies[i];
-        const Entity*   pEntt = g_EnttMgr.GetEntt(enttId);
+        Entity*         pEntt = g_EnttMgr.GetEntt(visEnemies[i]);
         const Vec2   enemyPos = pEntt->GetComponent<Transform>()->GetCenter();
         const float   sqrDist = Vec2SqrDist(&enemyPos, &attackCenter);
 
         // if in attack range
         if (sqrDist < attackRadiusSqr)
-            enemiesToAttack.push_back(enttId);
-    }
-
-    // no enemies to damage
-    if (enemiesToAttack.empty())
-        return 0;
-
-    // damage enemies by player
-    for (const EntityID id : enemiesToAttack)
-    {
-        Entity* pEntt = g_EnttMgr.GetEntt(id);
-        Health* h = pEntt->GetComponent<Health>();
-
-        assert(h);
-        h->GiveDamage(damage);
+        {
+            Health* h = pEntt->GetComponent<Health>();
+            assert(h);
+            h->GiveDamage(damage);
+        }
     }
 
     return 0;   // number of results

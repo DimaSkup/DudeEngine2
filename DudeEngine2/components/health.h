@@ -102,13 +102,13 @@ public:
         hp_ -= damage;
         
         EventData data;
-        data.enttId = pOwner_->GetId();
+        data.receiverId = pOwner_->GetId();
 
         if (IsDead())
-            EventMgr::PostEvent("ENTITY_DIED", &data);
+            g_EventMgr.PostEvent("ENTITY_DIED", NO_DELAY, &data);
         
         else
-            EventMgr::PostEvent("DAMAGE_ENTT", &data);
+            g_EventMgr.PostEvent("DAMAGE_ENTT", NO_DELAY, &data);
     }
 
     bool IsDead() const

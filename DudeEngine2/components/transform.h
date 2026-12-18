@@ -15,7 +15,7 @@
 #ifndef TRANSFORM_COMPONENT_H
 #define TRANSFORM_COMPONENT_H
 
-#include "../vec.h"
+#include "../vec2.h"
 #include "../rect.h"
 #include "component.h"
 

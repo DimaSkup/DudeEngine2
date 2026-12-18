@@ -1,6 +1,7 @@
 #include "quest_sys.h"
 #include "game.h"
-#include "game_state.h"
+#include "game_data.h"
+#include "event_mgr.h"
 
 inline void ResetQuest(Quest* pQuest)
 {
@@ -13,11 +14,10 @@ void InitQuestKillBats(Quest* pQuest)
     assert(pQuest);
     ResetQuest(pQuest);
 
-    Game*     pGame = (Game*)g_GameState.pGame;
-    EventMgr* pEventMgr = pGame->GetEventMgr();
+    Game*     pGame = (Game*)g_GameData.pGame;
     Objective* pObj = nullptr;
-    EventID eventIdArriveTo = pEventMgr->GetEventIdByName("REACH_LOCATION");
-    EventID eventIdEnttDie  = pEventMgr->GetEventIdByName("ENTITY_DIED");
+    EventID eventIdArriveTo = g_EventMgr.GetEventIdByName("REACH_LOCATION");
+    EventID eventIdEnttDie  = g_EventMgr.GetEventIdByName("ENTITY_DIED");
 
     //
     // setup the quest

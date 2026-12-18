@@ -13,7 +13,7 @@
     Created:  25.07.2026 by DimaSkup
 \**********************************************************************************/
 #include "lua_lib_input.h"
-#include "game_state.h"
+#include "game_data.h"
 #include "input.h"
 #include <assert.h>
 
@@ -27,8 +27,9 @@ static const char* s_LibName = "input";
 static int GetMousePos(lua_State* L)
 {
     assert(L);
-    lua_pushinteger(L, g_GameState.mousePos.x);
-    lua_pushinteger(L, g_GameState.mousePos.y);
+    const Mouse& m = GetMouseState();
+    lua_pushinteger(L, m.px);
+    lua_pushinteger(L, m.py);
     return 2;   // number of results
 }
 
@@ -38,8 +39,8 @@ static int GetMousePos(lua_State* L)
 static int GetMouseWorldPos(lua_State* L)
 {
     assert(L);
-    lua_pushinteger(L, g_GameState.mousePosW.x);
-    lua_pushinteger(L, g_GameState.mousePosW.y);
+    lua_pushinteger(L, g_GameData.mousePosW.x);
+    lua_pushinteger(L, g_GameData.mousePosW.y);
     return 2;   // number of results
 }
 

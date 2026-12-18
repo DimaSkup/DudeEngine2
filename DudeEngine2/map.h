@@ -18,7 +18,7 @@
 #include "types.h"
 #include "consts.h"
 #include "rect.h"
-#include "vec.h"
+#include "vec2.h"
 #include "cvector.h"
 
 //---------------------------------------------------------

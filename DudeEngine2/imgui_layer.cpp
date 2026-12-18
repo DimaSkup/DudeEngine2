@@ -18,6 +18,7 @@
 #include <imgui_impl_sdlrenderer2.h>
 #include <imgui_internal.h>
 #include <SDL_Render.h>
+#include <imgui.h>
 
 //---------------------------------------------------------
 // default constructor

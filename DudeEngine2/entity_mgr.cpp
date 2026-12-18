@@ -76,8 +76,7 @@ void EntityMgr::CreateDummyStuff()
 //---------------------------------------------------------
 // default constructor
 //---------------------------------------------------------
-EntityMgr::EntityMgr() :
-    playerId_(INVALID_ENTT_ID)
+EntityMgr::EntityMgr()
 {
     // render all the layers by default
     for (int i = 0; i < NUM_LAYERS; ++i)
@@ -112,7 +111,6 @@ void EntityMgr::ClearData()
     prefabsNames_.purge();
 
     s_EnttId = 0;
-    playerId_ = 0;
 }
 
 //---------------------------------------------------------
@@ -324,6 +322,9 @@ uint EntityMgr::GetNumEntts() const
 //---------------------------------------------------------
 void EntityMgr::Update(const float dt)
 {
+    if (dt < EPSILON_E5)
+        return;
+
     for (Entity* pEntt : entities_)
     {
         pEntt->Update(dt);
@@ -334,10 +335,6 @@ void EntityMgr::Update(const float dt)
         RemoveEntts(enttsToRemove_.data(), enttsToRemove_.size());
         enttsToRemove_.clear();
     }
-
-    // setup the main player's ID
-    playerId_ = GetEntt("player")->GetId();
-    assert(playerId_ != INVALID_ENTT_ID);
 }
 
 //---------------------------------------------------------
@@ -398,7 +395,7 @@ void EntityMgr::RemoveEntt(const EntityID id)
     SafeDelete(pEntt);
 
     // check if we didn't fuck up
-    assert(HasEntt("player"));
+    //assert(HasEntt("player"));
     assert(ids_.size() == entities_.size());
 }
 
@@ -951,7 +948,7 @@ Entity* EntityMgr::GetEntt(const EntityID id)
 //---------------------------------------------------------
 // get a ptr to entity by input name
 //---------------------------------------------------------
-Entity* EntityMgr::GetEntt(const char* enttName)
+Entity* EntityMgr::GetEntt(const char* enttName) const
 {
     assert(!IsEmptyStr(enttName));
 

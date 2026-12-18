@@ -1,10 +1,19 @@
-// =================================================================================
-// Filename:  Image.h
-// Desc:      wrapper over the .bmp and .tga image/texture formats
-//
-// Created:   23.05.2025  by DimaSkup
-// =================================================================================
-#pragma once
+/**********************************************************************************\
+
+    ******    **    **  ******    ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  ********
+    **    **  **    **  **    **  **
+    **    **  **    **  **    **  **
+    ******     ******   ******    ********
+
+    Filename: image.cpp
+    Desc:     work with image files (.bmp, .tga)
+    Created:  DimaSkup
+\**********************************************************************************/
+#ifndef IMAGE_H
+#define IMAGE_H
 
 #include <stdint.h>
 #include <assert.h>
@@ -239,3 +248,5 @@ inline uint8 Image::GetPixelGray(const uint x, const uint y) const
     return pixels_[(y * width_) + x];
 #endif
 }
+
+#endif

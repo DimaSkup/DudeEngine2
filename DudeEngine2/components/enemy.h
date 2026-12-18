@@ -15,11 +15,10 @@
 #ifndef ENEMY_H
 #define ENEMY_H
 
-#include "../vec.h"
-#include "../game_state.h"
+#include "../vec2.h"
+#include "../game_data.h"
 #include "../math_helpers.h"
 #include "../macros.h"
-#include "../entity.h"
 #include "component.h"
 #include "transform.h"
 #include <stdlib.h>
@@ -48,10 +47,10 @@ static const char* s_EnemyTypeNames[] = {
 //---------------------------------------------------------
 // enumeration of AI states
 //---------------------------------------------------------
-enum eAIState
+enum eAIState : uint8
 {
     AI_IDLE,      // default state 
-    AI_MOVE,      // walk, run, etc.
+    AI_MOVE,      // (patrol)
     AI_ATTACK,
     AI_DEATH,     // dies
     AI_DAMAGE,    // takes damage
@@ -71,37 +70,51 @@ static const char* s_AIStateNames[] = {
     "chase"
 };
 
+struct EnemyInitParams
+{
+    eEnemyType type;
+    int attackRadius;
+    int speed;
+    int visibilityRadius;
+};
+
 //-------------------------------------
 // component
 //-------------------------------------
 class Enemy : public Component
 {
-    
-public:
-    static const int ENEMY_SPEED = 150;
-    static const int SIGHT_RADIUS = 500;
-    static const int ATTACK_RADIUS = 70;
-
 public:
     // for cloning the component
     Enemy(const Enemy* pEnemy) : 
         currStateAI_(eAIState(0)),
         moveTo_{ 0,0 },
-        idlingTimer_(-1)
+        idlingTimer_(-1),
+        bActive_(pEnemy->bActive_)
     {
         assert(pEnemy);
-        type_ = pEnemy->type_;
+        type_             = pEnemy->type_;
+        attackRadius_     = pEnemy->attackRadius_;
+        speed_            = pEnemy->speed_;
+        visibilityRadius_ = pEnemy->visibilityRadius_;
     }
 
     // for component initialization
-    Enemy(const eEnemyType type) :
+    Enemy(const EnemyInitParams& init) :
         currStateAI_(eAIState(0)),
         moveTo_{0,0},
-        idlingTimer_(-1)
+        idlingTimer_(-1),
+        bActive_(true)
     {
         STATIC_ASSERT(NUM_AI_STATES == ARRAY_SIZE(s_AIStateNames));
-        assert(type >= 0 && type < NUM_ENEMY_TYPES);
-        type_ = type;
+        assert(init.type >= 0 && init.type < NUM_ENEMY_TYPES);
+        assert(init.attackRadius > 0);
+        assert(init.speed > 0);
+        assert(init.visibilityRadius > init.attackRadius);
+
+        type_             = init.type;
+        attackRadius_     = init.attackRadius;
+        speed_            = init.speed;
+        visibilityRadius_ = init.visibilityRadius;
     }
 
     //-----------------------------------------------------
@@ -123,7 +136,7 @@ public:
 
     //-----------------------------------------------------
 
-    static inline Vec2 RandDir()
+    static Vec2 RandDir()
     {
         const float angle = ((float)rand() / (float)RAND_MAX) * (float)M_2PI;
         return Vec2{ cosf(angle), sinf(angle) };
@@ -138,52 +151,61 @@ public:
 
     //-----------------------------------------------------
 
-    inline float GetIdleTime() const
+    float GetIdleTime() const
     {
         return idlingTimer_;
     }
 
     //-----------------------------------------------------
 
-    inline void SetMoveTo(Vec2 to)
+    void SetMoveTo(Vec2 to)
     {
-        Vec2Clamp(to, { 0,0 }, g_GameState.fWorldSize);   // clamp to world boundings
+        Vec2Clamp(to, { 0,0 }, g_GameData.fWorldSize);   // clamp to world boundings
         moveTo_ = to;
         idlingTimer_ = 0;
     }
 
     //-----------------------------------------------------
     
-    inline bool IsIdling() const
+    bool IsIdling() const
     {
         return (idlingTimer_ > 0.0f);
     }
     
     //-----------------------------------------------------
     
-    inline void SetIdlingForMs(const float ms)
+    void SetIdlingForMs(const float ms)
     {
         idlingTimer_ = ms * 0.001f;
     }
     
     //-----------------------------------------------------
 
-    inline Vec2 GetMoveTo() const
+    Vec2 GetMoveTo() const
     {
         return moveTo_;
     }
 
     //-----------------------------------------------------
 
-    inline bool IsInDestPoint() const
+    bool IsInDestPoint() const
     {
         const Vec2 p = pOwner_->GetComponent<Transform>()->GetPos();
         return (Vec2Dot(Vec2Sub(p, moveTo_)) < 100.0f);
     }
 
     //-----------------------------------------------------
+    // check if input point (in world) is in visibility range of this enemy
+    //-----------------------------------------------------
+    bool IsSeePoint(const Vec2 p) const
+    {
+        const Vec2 enemyPos = pOwner_->GetComponent<Transform>()->GetCenter();
+        return (Vec2SqrDist(&p, &enemyPos) < SQR(visibilityRadius_));
+    }
     
-    inline void SetState(eAIState state)
+    //-----------------------------------------------------
+    
+    void SetState(eAIState state)
     {
         assert(state >= 0 && state < NUM_AI_STATES);
         currStateAI_ = state;
@@ -191,42 +213,56 @@ public:
 
     //-----------------------------------------------------
     
-    inline Vec2 GetVelocity(void) const
+    Vec2 GetVelocity(void) const
     {
-        return Vec2Scale(dir_, ENEMY_SPEED);
+        return Vec2Scale(dir_, (float)speed_);
     }
 
     //-----------------------------------------------------
     
-    inline void SetDir(const Vec2 dir)
+    void SetDir(const Vec2 dir)
     {
         dir_ = dir;
     }
 
-    inline Vec2 GetDir(void) const
+    Vec2 GetDir(void) const
     {
         return dir_;
     }
     
     //-----------------------------------------------------
 
-    inline eAIState GetCurrState() const
+    eAIState GetCurrState() const
     {
         return currStateAI_;
     }
 
     //-----------------------------------------------------
     
-    inline const char* GetCurrStateName() const
+    const char* GetCurrStateName() const
     {
         return s_AIStateNames[currStateAI_];
     }
     
     //-----------------------------------------------------
 
-    inline int GetAttackRadius() const
+    int GetAttackRadius() const
     {
-        return ATTACK_RADIUS;
+        return attackRadius_;
+    }
+
+    //-----------------------------------------------------
+    
+    int GetSpeed() const
+    {
+        return speed_;
+    }
+    
+    //-----------------------------------------------------
+
+    int GetVisibilityRadius() const
+    {
+        return visibilityRadius_;
     }
 
     //-----------------------------------------------------
@@ -260,11 +296,16 @@ public:
 
 
 private:
-    eAIState   currStateAI_;
     Vec2       moveTo_;                // target point
     Vec2       dir_;                   // movement direction (if <0,0> then enemy don't move)
     float      idlingTimer_;           // enemy will be in IDLE for this number of seconds
+
+    int        attackRadius_;
+    int        speed_;
+    int        visibilityRadius_;
+
     eEnemyType type_;                  // which kind of enemies does this eneity belongs to
+    eAIState   currStateAI_;
     bool       bActive_;
 };
 

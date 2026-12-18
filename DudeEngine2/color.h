@@ -15,7 +15,6 @@
 #pragma once
 #include <inttypes.h>
 
-
 struct Color
 {
     union
@@ -45,3 +44,20 @@ inline Color U32toRGBA(const uint32 c)
 
     return color;
 }
+
+//---------------------------------------------------------
+// define some colors (U32 is ABGR here)
+//---------------------------------------------------------
+const Color COLOR_WHITE         = { (uint32)RGBATOU32(255, 255, 255, 255) };
+const Color COLOR_BLACK         = { (uint32)RGBATOU32(0, 0, 0, 255) };
+const Color COLOR_RED           = { (uint32)RGBATOU32(255, 0, 0, 255) };
+const Color COLOR_BLUE          = { (uint32)RGBATOU32(0, 0, 255, 255) };
+const Color COLOR_GREEN         = { (uint32)RGBATOU32(0, 255, 0, 255) };
+const Color COLOR_YELLOW        = { (uint32)RGBATOU32(255, 255, 0, 255) };
+const Color COLOR_GRAY          = { (uint32)RGBATOU32(128,128,128,255) };
+const Color COLOR_GREEN_DARK    = { (uint32)RGBATOU32(21,108,48,255) };
+
+const Color COLOR_RED_HALF      = { (uint32)RGBATOU32(255, 0, 0, 128) };
+const Color COLOR_GREEN_HALF    = { (uint32)RGBATOU32(0, 255, 0, 128) };
+const Color COLOR_BLUE_HALF     = { (uint32)RGBATOU32(0, 0, 255, 128) };
+const Color COLOR_GRAY_HALF     = { (uint32)RGBATOU32(128,128,128,128) };

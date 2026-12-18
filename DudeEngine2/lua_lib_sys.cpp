@@ -15,7 +15,7 @@
 \**********************************************************************************/
 #include "lua_lib_sys.h"
 #include "log.h"
-#include "game_state.h"
+#include "game_data.h"
 #include <assert.h>
 
 
@@ -69,8 +69,8 @@ static int GetWndPercent(lua_State* L)
     const float x = (float)luaL_checknumber(L, 1);
     const float y = (float)luaL_checknumber(L, 2);
 
-    const float percentX = x / (float)g_GameState.wndSize.w * 100.0f;
-    const float percentY = y / (float)g_GameState.wndSize.h * 100.0f;
+    const float percentX = x / (float)g_GameData.wndSize.w * 100.0f;
+    const float percentY = y / (float)g_GameData.wndSize.h * 100.0f;
 
     lua_pushnumber(L, percentX);
     lua_pushnumber(L, percentY);

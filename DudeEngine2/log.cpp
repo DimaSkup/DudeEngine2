@@ -165,7 +165,7 @@ int InitLogger(const char* filename)
     }
 
 #if _WIN32
-    // to make possible console color chanding
+    // to make possible console color changing
     HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD mode = 0;
     GetConsoleMode(hConsole, &mode);

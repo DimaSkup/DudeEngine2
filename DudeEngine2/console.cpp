@@ -17,8 +17,9 @@
 #include "log.h"
 #include "r_main.h"
 #include "ui_text_mgr.h"
-#include "game_state.h"
+#include "game_data.h"
 #include "game.h"
+#include "timer.h"
 #include <memory.h>
 
 
@@ -230,7 +231,7 @@ void ConsoleProc()
     if (strcmp(cmd, "reload") == 0)
     {
         ConsoleClear();
-        g_GameState.bReloadLevel = true;
+        g_GameData.bReloadLevel = true;
         strcpy(s_Console.prevBuf, s_Console.buf);
     }
     else if (strncmp(cmd, "load level", 10) == 0)
@@ -245,13 +246,13 @@ void ConsoleProc()
             return;
         }
 
-        Game* pGame = (Game*)g_GameState.pGame;
+        Game* pGame = (Game*)g_GameData.pGame;
         pGame->WantLoadLevel(levelName);
     }
 
     else if (strcmp(cmd, "exit") == 0)
     {
-        g_GameState.bRunning = false;
+        g_GameData.bRunning = false;
     }
 
     else
@@ -272,7 +273,7 @@ void ConsoleProc()
 //---------------------------------------------------------
 void ConsoleRender()
 {
-    const Vec2i wndSz = g_GameState.wndSize;
+    const Vec2i wndSz = g_GameData.wndSize;
     g_Render.SetDrawColor(0, 0, 0, 255);
     g_Render.DrawFillRect(0, 0, wndSz.w, wndSz.h / 4);
 
@@ -294,7 +295,7 @@ void ConsoleRender()
 
     // draw a cursor
     int cursorOffsetX = s_Console.cursorPos * charW;
-    int gameTimeMs = (int)(g_GameState.gameTime * 1000.0f);
+    int gameTimeMs = (int)(Sys_GameTime() * 1000.0f);
 
     if ((gameTimeMs >> 8) & 1)  // cursor blinking each 256 ms
     {

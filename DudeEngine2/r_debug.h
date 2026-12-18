@@ -40,4 +40,5 @@ private:
     void RenderTriggers(const cvector<EntityID>& enttsIds);
     void RenderColliders(const cvector<Entity*>& entts);
     void RenderAttackRanges(const cvector<EntityID>& enemies);
+    void RenderEnemiesVisibilityRanges(const cvector<EntityID>& enemies);
 };

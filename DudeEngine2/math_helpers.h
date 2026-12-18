@@ -32,7 +32,9 @@ constexpr float M_2PI       = 6.283185307f;
 constexpr float M_1DIVPI    = 0.318309886f;
 constexpr float M_1DIV2PI   = 0.159154943f;
 constexpr float PIDIV2      = 1.570796327f;
+constexpr float PIDIV3      = 1.047197551f;
 constexpr float PIDIV4      = 0.785398163f;
+constexpr float PIDIV6      = 0.523598775f;
 
 #define PIOVER180  0.0174532925199432957692369076848861f
 #define PIUNDER180 57.2957795130823208767981548141052f

@@ -164,13 +164,25 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="ai_path_finding.cpp" />
     <ClCompile Include="asset_mgr.cpp" />
     <ClCompile Include="backends\LDL\ldl_input.cpp" />
+    <ClCompile Include="camera.cpp" />
+    <ClCompile Include="collision.cpp" />
     <ClCompile Include="components\collider.cpp" />
     <ClCompile Include="components\hierarchy.cpp" />
     <ClCompile Include="components\movement.cpp" />
     <ClCompile Include="components\player.cpp" />
+    <ClCompile Include="components\tile.cpp" />
     <ClCompile Include="console.cpp" />
+    <ClCompile Include="file.cpp" />
+    <ClCompile Include="fog.cpp" />
+    <ClCompile Include="frustum_cull.cpp" />
+    <ClCompile Include="game_state_editor.cpp" />
+    <ClCompile Include="game_state_menu.cpp" />
+    <ClCompile Include="game_state_mgr.cpp" />
+    <ClCompile Include="game_state_run.cpp" />
+    <ClCompile Include="game_state_sandbox.cpp" />
     <ClCompile Include="image.cpp" />
     <ClCompile Include="include\miniaudio\miniaudio.c" />
     <ClCompile Include="lua_lib_enemy.cpp" />
@@ -192,7 +204,6 @@
     <ClCompile Include="entity_save_load.cpp" />
     <ClCompile Include="event_mgr.cpp" />
     <ClCompile Include="file_sys.cpp" />
-    <ClCompile Include="game_state.cpp" />
     <ClCompile Include="imgui\imgui.cpp" />
     <ClCompile Include="imgui\imgui_demo.cpp" />
     <ClCompile Include="imgui\imgui_draw.cpp" />
@@ -226,7 +237,9 @@
     <ClCompile Include="upng.c" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ai_path_finding.h" />
     <ClInclude Include="asset_mgr.h" />
+    <ClInclude Include="camera.h" />
     <ClInclude Include="circle.h" />
     <ClInclude Include="collision.h" />
     <ClInclude Include="color.h" />
@@ -245,11 +258,20 @@
     <ClInclude Include="console.h" />
     <ClInclude Include="defines.h" />
     <ClInclude Include="entity_save_load.h" />
+    <ClInclude Include="fog.h" />
+    <ClInclude Include="frustum_cull.h" />
+    <ClInclude Include="game_data.h" />
+    <ClInclude Include="game_stat.h" />
+    <ClInclude Include="game_state_base.h" />
+    <ClInclude Include="game_state_editor.h" />
+    <ClInclude Include="game_state_menu.h" />
+    <ClInclude Include="game_state_mgr.h" />
+    <ClInclude Include="game_state_run.h" />
+    <ClInclude Include="game_state_sandbox.h" />
     <ClInclude Include="input_events.h" />
     <ClInclude Include="event_mgr.h" />
     <ClInclude Include="file.h" />
     <ClInclude Include="file_sys.h" />
-    <ClInclude Include="game_state.h" />
     <ClInclude Include="image.h" />
     <ClInclude Include="imgui_layer.h" />
     <ClInclude Include="include\tinyfiledialogs\tinyfiledialogs.h" />
@@ -297,7 +319,8 @@
     <ClInclude Include="ui_noise_gen.h" />
     <ClInclude Include="ui_utils.h" />
     <ClInclude Include="upng.h" />
-    <ClInclude Include="vec.h" />
+    <ClInclude Include="vec2.h" />
+    <ClInclude Include="vec4.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -111,6 +111,8 @@ public:
     int  GetFontHeight  (const eFontType type) const;
     int  GetCharWidth   (const eFontType type, const char ch);
 
+    int  GetTextWidth(const eFontType type, const char* key);
+
     void Update         (const float dt);
     void Render         ();
 

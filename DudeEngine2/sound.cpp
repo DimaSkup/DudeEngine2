@@ -49,7 +49,6 @@ bool Sound::InitSoundEngine()
 //---------------------------------------------------------
 Sound::~Sound()
 {
-    LogMsg(LOG, "unload the sound");
     ma_sound_uninit(pSound_);
     SafeDelete(pSound_);
 }

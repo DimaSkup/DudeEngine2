@@ -24,9 +24,10 @@
 //-----------------------------------------------------
 // default constructor
 //-----------------------------------------------------
-Collider::Collider() : Collider(Vec2i{0,0}, Vec2i{100,100})
+Collider::Collider()
 {
     STATIC_ASSERT(NUM_COLLIDER_TYPES == ARRAY_SIZE(s_ColliderTypesNames));
+    assert(0 && "dude...");
 }
 
 //-----------------------------------------------------
@@ -50,44 +51,33 @@ Collider::Collider(const Collider* c)
 }
 
 //-----------------------------------------------------
-// for BOX colliders
+// init a collider according to params from the input arg
 //-----------------------------------------------------
-Collider::Collider(Vec2i pos, Vec2i size) : bSolid_(true)
+Collider::Collider(const ColliderInitParams& params) : 
+    type_(params.type),
+    bSolid_(params.bSolid)
 {
-    if (size.w <= 0)
+    if (params.type == COLLIDER_BOX)
     {
-        LogErr(LOG, "invalid input width (%d), set to default (%d)", size.w, DEFAULT_COLLIDER_BOX_SIZE);
-        size.w = DEFAULT_COLLIDER_BOX_SIZE;
+        assert(params.size.w > 0 && params.size.h > 0);
+        box_.x0 = params.pos.x;
+        box_.x1 = params.pos.x + params.size.w;
+        box_.y0 = params.pos.y;
+        box_.y1 = params.pos.y + params.size.h;
     }
-    if (size.h <= 0)
+    else if (params.type == COLLIDER_CIRCLE)
     {
-        LogErr(LOG, "invalid input height (%d), set to default (%d)", size.h, DEFAULT_COLLIDER_BOX_SIZE);
-        size.h = DEFAULT_COLLIDER_BOX_SIZE;
+        assert(params.radius > 0);
+        circle_.cx = params.pos.x;
+        circle_.cy = params.pos.y;
+        circle_.r  = params.radius;
     }
-
-    assert(size.w > 0 && size.h > 0);
-    type_ = COLLIDER_BOX;
-    SetBoxPos(pos.x, pos.y);
-    SetBoxSize(size.w, size.h);
+    else
+    {
+        LogErr(LOG, "invalid collider type: %d", params.type);
+    }
 }
 
-//-----------------------------------------------------
-// for CIRCLE colliders
-//-----------------------------------------------------
-Collider::Collider(Vec2i center, int radius) : bSolid_(true)
-{
-    if (radius <= 0)
-    {
-        LogErr(LOG, "invalid input radius (%d), set to default (%d)", radius, DEFAULT_COLLIDER_CIRCLE_RADIUS);
-        radius = DEFAULT_COLLIDER_CIRCLE_RADIUS;
-    }
-
-    type_ = COLLIDER_CIRCLE;
-    circle_.cx = center.x;
-    circle_.cy = center.y;
-    circle_.r  = radius;
-}
-    
 //-----------------------------------------------------
     
 void Collider::SetBoxPos(const int px, const int py)
@@ -193,4 +183,43 @@ CircleFixed Collider::GetCircleInWorld(void) const
 
     // centerX, centerY, radius
     return { circle_.cx + p.x, circle_.cy + p.y, circle_.r };
+}
+
+//-----------------------------------------------------
+// get a position of a collider's center in local space
+// (center of a collider relatively to the top-left corner of entity)
+//-----------------------------------------------------
+Vec2i Collider::GetCenterL(void) const
+{
+    if (type_ == COLLIDER_BOX)
+    {
+        return { (box_.x0 + box_.x1) / 2, (box_.y0 + box_.y1) / 2 };
+    }
+    else if (type_ == COLLIDER_CIRCLE)
+    {
+        return { circle_.cx, circle_.cy };
+    }
+
+    LogErr(LOG, "invalid collider's type: %s", type_);
+    return Vec2i{ 0,0 };
+}
+
+//-----------------------------------------------------
+// get a position of a collider's center in world space
+//-----------------------------------------------------
+Vec2i Collider::GetCenterW(void) const
+{
+    if (type_ == COLLIDER_BOX)
+    {
+        const Recti r = GetBoxInWorld();
+        return { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
+    }
+    else if (type_ == COLLIDER_CIRCLE)
+    {
+        const Vec2i p = ToVec2i(pOwner_->GetComponent<Transform>()->GetPos());
+        return { circle_.cx + p.x, circle_.cy + p.y };
+    }
+
+    LogErr(LOG, "invalid collider's type: %s", type_);
+    return Vec2i{ 0,0 };
 }

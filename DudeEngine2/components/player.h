@@ -16,7 +16,7 @@
 #define PLAYER_H
 
 #include "../types.h"
-#include "../vec.h"
+#include "../vec2.h"
 #include "component.h"
 
 

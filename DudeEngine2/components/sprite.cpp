@@ -16,7 +16,7 @@
 #include "component.h"
 #include "transform.h"        // component
 #include "../r_list.h"        // render list
-#include "../game_state.h"
+#include "../camera.h"
 #include "../log.h"
 #include "../entity.h"
 #include "../macros.h"
@@ -92,9 +92,6 @@ Sprite::Sprite(const TexID texId, const bool bFixedOnScreen) :
     animIndex_(0),
     zIndex_(0)
 {
-    if (texId == INVALID_TEX_ID)
-        LogErr(LOG, "invalid texture id (0)");
-
     // by default we use the whole texture, but later we can setup it to use only some part
     SetSrcRectSize(g_AssetMgr.GetTexSize(texId));
 
@@ -124,9 +121,6 @@ Sprite::Sprite(const Animation& anim, const bool bFixedOnScreen) :
     bShow_(true),
     zIndex_(0)
 {
-    if (anim.texId == INVALID_TEX_ID)
-        LogErr(LOG, "invalid texture id (0)");
-
     // by default we use the whole texture, but later we can setup it to use only some part
     SetSrcRectSize(g_AssetMgr.GetTexSize(anim.texId));
 
@@ -318,10 +312,11 @@ void Sprite::Update(const float dt)
     // to current position of the main camera
     if (!bFixedOnScreen_)
     {
-        dstRect_.x0 -= g_GameState.camPos.x;
-        dstRect_.x1 -= g_GameState.camPos.x;
-        dstRect_.y0 -= g_GameState.camPos.y;
-        dstRect_.y1 -= g_GameState.camPos.y;
+        const Vec2i camPos = GetCameraPos();
+        dstRect_.x0 -= camPos.x;
+        dstRect_.x1 -= camPos.x;
+        dstRect_.y0 -= camPos.y;
+        dstRect_.y1 -= camPos.y;
     }
 
     // switch animation frames based on time
@@ -379,7 +374,7 @@ void Sprite::Render()
         case LAYER_ENTITY:     
         case LAYER_UI:              
         {
-            PushItemToRender(
+            PushItemToRenderList(
                 layer,
                 pCurrAnimation_->texId,
                 srcRect_,

@@ -14,7 +14,7 @@
 \**********************************************************************************/
 #include "lua_lib_player.h"
 #include "entity_mgr.h"
-#include "game_state.h"
+#include "game_data.h"
 #include "asset_mgr.h"
 #include "input.h"
 #include "components/transform.h"
@@ -73,7 +73,7 @@ static int GetDistTo(lua_State* L)
 static int IsImmortal(lua_State* L)
 {
     assert(L);
-    lua_pushboolean(L, g_GameState.bPlayerImmortal);
+    lua_pushboolean(L, g_GameData.bPlayerImmortal);
     return 1;   // number of results
 }
 
@@ -84,7 +84,8 @@ static int IsAttacking(lua_State* L)
 {
     assert(L);
     const Mouse& m = GetMouseState();
-    lua_pushboolean(L, m.button[MOUSE_L].bDown && g_GameState.bGameMode);
+
+    lua_pushboolean(L, m.button[MOUSE_L].bDown && !g_GameData.bGamePaused);
     return 1;   // number of results
 }
 
@@ -94,10 +95,11 @@ static int IsAttacking(lua_State* L)
 static int IsMoving(lua_State* L)
 {
     assert(L);
-    const Entity* pPlayer = g_EnttMgr.GetPlayer();
-    assert(pPlayer->HasComponent<Player>());
+    const Entity* pEntt = g_EnttMgr.GetPlayer();
+    const Player* pPlayer = pEntt->GetComponent<Player>();
+    assert(pPlayer);
 
-    lua_pushboolean(L, pPlayer->GetComponent<Player>()->IsMoving());
+    lua_pushboolean(L, pPlayer->IsMoving());
     return 1;   // number of results
 }
 
@@ -110,9 +112,11 @@ static int SwitchWpn(lua_State* L)
 
     const char*  wpnName = luaL_checkstring(L, 1);
     const WeaponID wpnId = g_AssetMgr.GetWpnIdByName(wpnName);
-    Entity*      pPlayer = g_EnttMgr.GetPlayer();
+    Entity*        pEntt = g_EnttMgr.GetPlayer();
+    Player*      pPlayer = pEntt->GetComponent<Player>();
 
-    pPlayer->GetComponent<Player>()->SetCurrWeapon(wpnId);
+    assert(pPlayer);
+    pPlayer->SetCurrWeapon(wpnId);
     return 0;   // number of results
 }
 

@@ -51,21 +51,20 @@ static int IsSeePlayer(lua_State* L)
 
     bool bSeePlayer = false;
 
-    if (!g_GameState.bPlayerInvisibleToEnemy)
+    if (!g_GameData.bPlayerInvisibleToEnemy)
     {
         const EntityID enemyId = (EntityID)luaL_checkinteger(L, 1);
         const Entity*  pPlayer = g_EnttMgr.GetEntt(g_EnttMgr.GetPlayerId());
+        const Vec2   playerPos = pPlayer->GetComponent<Transform>()->GetCenter();
         const Entity*   pEnemy = g_EnttMgr.GetEntt(enemyId);
 
-        const Vec2   playerPos = pPlayer->GetComponent<Transform>()->GetPos();
-        const Vec2    enemyPos = pEnemy->GetComponent<Transform>()->GetPos();
-
         // is the player in visibility range?
-        const float sqrDistToPlayer = Vec2SqrDist(Vec2Sub(playerPos, enemyPos));
-        const bool   bPlayerInSight = (sqrDistToPlayer < SQR(Enemy::SIGHT_RADIUS));
-        const bool      bPlayerDead = pPlayer->GetComponent<Health>()->IsDead();
-        
-        bSeePlayer = (bPlayerInSight && !bPlayerDead);
+        const Enemy* e = pEnemy->GetComponent<Enemy>();
+        assert(e);
+        const bool bPlayerInSight = e->IsSeePoint(playerPos);
+
+        const bool bPlayerAlive = !pPlayer->GetComponent<Health>()->IsDead();
+        bSeePlayer = (bPlayerInSight && bPlayerAlive);
     }
 
     lua_pushboolean(L, bSeePlayer);
@@ -242,7 +241,8 @@ static int IsAbleAttackPlayer(lua_State* L)
     const bool  bPlayerDead = pPlayer->GetComponent<Health>()->IsDead();
 
     const float sqrDistToPlayer = Vec2SqrDist(&playerPos, &enemyPos);
-    const bool  bPlayerInAttack = (sqrDistToPlayer < SQR(Enemy::ATTACK_RADIUS));
+    const Enemy* e = pEnemy->GetComponent<Enemy>();
+    const bool  bPlayerInAttack = (sqrDistToPlayer < SQR(e->GetAttackRadius()));
 
     lua_pushboolean(L, (bPlayerInAttack && !bPlayerDead));
     return 1;   // number of results

@@ -15,14 +15,8 @@
 #ifndef UI_GAME_H
 #define UI_GAME_H
 
-#include "rect.h"
 #include "types.h"
-#include "color.h"
-
-//---------------------------------------------------------
-// forward declaration (pointer use only)
-//---------------------------------------------------------
-struct Texture;
+#include "cvector.h"
 
 //---------------------------------------------------------
 // class name:  UI_Game
@@ -30,27 +24,23 @@ struct Texture;
 class UI_Game
 {
 public:
-    struct Button
-    {
-        Recti    srcRect;       // which part of a texture is used to sample a button
-        Recti    dstRect;       // where and which size render a button
-        Color    color;         // color of a button
-        Texture* pTexUp;        // basic texture for a button
-        Texture* pTexHover;     // is used when the mouse hovers a button
-        Texture* pTexDown;      // is used when we clicked on a button
-    };
+   
 
 public:
-    void ProcessInputGameMenu();
-    void Update(const float dt);
+    void Init();
+
+    void Update();
 
     void RenderSceneUI();
-    void RenderGameMenu();
     void RenderMouseCursor();
 
 private:
+
     void UpdatePlayerHpBar();
-    void RenderMenuButton(const char* key, const Button& btn, bool(*funcCallback)(void));
+
+private:
+    cvector<EntityID> uiItems_;
+    TexID             texIdMouseCursor_;
 };
 
 #endif

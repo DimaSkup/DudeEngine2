@@ -16,7 +16,7 @@
 #define ASSET_MGR_H
 
 #include "types.h"
-#include "vec.h"
+#include "vec2.h"
 #include "cvector.h"
 
 
@@ -130,6 +130,7 @@ public:
     void             SetWpnCooldownSec(const WeaponID id, const float sec);
     void             SetWpnAttackRadius(const WeaponID id, const int r);
     void             SetWpnDamage(const WeaponID id, const int damage);
+
 
 private:
     void             SaveTexturesHelper(const char* filepath, const eAssetAttr attrMask) const;

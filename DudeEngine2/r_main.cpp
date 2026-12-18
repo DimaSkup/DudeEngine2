@@ -13,8 +13,8 @@
 \**********************************************************************************/
 #include "r_main.h"
 #include "log.h"
-#include "game_state.h"
 #include "consts.h"
+#include "math_helpers.h"
 #include <assert.h>
 
 
@@ -68,7 +68,7 @@ bool CRender::Init()
     }
 
     // for using RenderDoc on Windows (because fucking SDL2 enforces OpenGL 2.1 and RenderDoc fucks up)
-    //SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");
 
     pWindow_ = SDL_CreateWindow(
         "DudeEngine2",
@@ -101,8 +101,8 @@ bool CRender::Init()
         return false;
     }
 
-    // by default we're in the windowed mode
-    SetFullscreen(false);
+    // by default we're in the fullscreen
+    SetFullscreen(true);
 
     return true;
 }
@@ -117,7 +117,7 @@ bool CRender::CreateViewportRenderTarget(const uint w, const uint h)
     pViewportRenderTarget_ = CreateRenderTarget(w, h);
     if (!pViewportRenderTarget_)
     {
-        LogErr(LOG, "can't create a render target for the VIEWPORT");
+        LogErr(LOG, "can't create a render target for the editor's VIEWPORT");
         Shutdown();
         return false;
     }
@@ -175,11 +175,7 @@ Vec2i CRender::GetFullscreenSize() const
 //---------------------------------------------------------
 Vec2i CRender::GetWndSize() const
 {
-    if (!pWindow_)
-    {
-        LogErr(LOG, "your ptr to window == NULL, create a window first!");
-        return { 1, 1 };
-    }
+    assert(pWindow_ != nullptr);
 
     Vec2i size;
     SDL_GetWindowSize(pWindow_, &size.w, &size.h);
@@ -191,11 +187,7 @@ Vec2i CRender::GetWndSize() const
 //---------------------------------------------------------
 Recti CRender::GetWndRecti() const
 {
-    if (!pWindow_)
-    {
-        LogErr(LOG, "your ptr to window == NULL, create a window first!");
-        return { 1, 1 };
-    }
+    assert(pWindow_ != nullptr);
 
     Vec2i size;
     SDL_GetWindowSize(pWindow_, &size.w, &size.h);
@@ -319,6 +311,11 @@ void CRender::SetRenderDrawBlendMode(const eBlendMode mode)
 //---------------------------------------------------------
 // setup a color for drawing SDL primitives
 //---------------------------------------------------------
+void CRender::SetDrawColor(const Color c)
+{
+    SetDrawColor(c.r, c.g, c.b, c.a);
+}
+
 void CRender::SetDrawColor(const uint8 r, const uint8 g, const uint8 b, const uint8 a)
 {
     SDL_SetRenderDrawColor(pRenderer_, r, g, b, a);
@@ -404,7 +401,48 @@ void CRender::DrawCircle(int cx, int cy, int r)
         DrawPixel(cx - y, cy + x);
         DrawPixel(cx - x, cy + y);
     }
+}
 
+//---------------------------------------------------------
+// draw solid filled circle centered at <cx, cy> with radius r
+//---------------------------------------------------------
+void CRender::DrawCircleFill(int cx, int cy, int r)
+{
+    for (int w = 0; w < r*2; ++w)
+    {
+        for (int h = 0; h < r*2; ++h)
+        {
+            int dx = r - w; // horizontal offset
+            int dy = r - h; // vertical offset
+
+            if ((dx * dx + dy * dy) <= (r * r))
+            {
+                SDL_RenderDrawPoint(pRenderer_, cx+dx, cy+dy);
+            }
+        }
+    }
+}
+
+//---------------------------------------------------------
+// draw a 2d ellipse centered at <cx, cy> 
+// with semi-major axis a along the X-axis
+// and  semi-minor axis b along the Y-axis
+// defined by the standard equation:
+//                x^2   y^2
+//                --- + --- = 1
+//                a^2   b^2
+// 
+// in parametric form, for t in [0, 2*PI]:
+//         x(t) = a*cos(t),   y(t) = b*sin(t)
+//---------------------------------------------------------
+void CRender::DrawElipse(int cx, int cy, int a, int b)
+{
+    for (float t = 0; t < M_2PI; t += 0.01f)
+    {
+        const float x = a * cosf(t);
+        const float y = b * sinf(t);
+        SDL_RenderDrawPoint(pRenderer_, x+cx, y+cy);
+    }
 }
 
 //---------------------------------------------------------
@@ -583,4 +621,22 @@ Color CRender::SampleTexel(const Texture* pTex, const uint tx, const uint ty)
     c.a = pixel[3];
 
     return c;
+}
+
+
+//---------------------------------------------------------
+// render all the input items onto the screen
+//---------------------------------------------------------
+void CRender::DrawRenderItems(const cvector<RenderItem>& items)
+{
+    for (const RenderItem& it : items)
+    {
+        g_Render.DrawRect(it.pTex,
+                          it.srcRect,
+                          it.dstRect,
+                          it.color,
+                          it.flipMode,
+                          NO_ROTATION_CENTER,
+                          NO_ROTATION);
+    }
 }

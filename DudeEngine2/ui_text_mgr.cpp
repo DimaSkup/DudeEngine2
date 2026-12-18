@@ -157,6 +157,18 @@ void Utf16ToWin1251(const wchar_t* src, uint8* dst, size_t maxLen)
     dst[len] = '\0';
 }
 
+//-----------------------------------------------------
+// Desc:  convert input char string into wide string
+// Args:  - str:      input source string of chars
+//        - outWStr:  output string of wide chars
+//-----------------------------------------------------
+inline void StrToWide(const char* str, wchar_t* outWStr)
+{
+    assert(str && str[0] != '\0');
+    assert(outWStr);
+    mbstowcs(outWStr, str, strlen(str) + 1);
+}
+
 
 //*****************************************************************************
 //                           PUBLIC METHODS
@@ -453,7 +465,9 @@ void TextMgr::Draw(const char* str)
     // isn't a key
     if (str[0] != '$')
     {
-        DrawText(str);
+        wchar_t wstr[1024];
+        StrToWide(str, wstr);
+        Draw(wstr);
     }
     else
     {
@@ -477,7 +491,7 @@ void TextMgr::Draw(const wchar_t* fmt, ...)
     va_start(args, fmt);
 
     wchar_t text[256];
-    _vsnwprintf(text, ARRAY_SIZE(text), fmt, args);
+    vswprintf(text, ARRAY_SIZE(text), fmt, args);
 
 
     // store data for the shadowed, not faded text
@@ -615,6 +629,34 @@ void TextMgr::DrawText(const char* str)
 }
 
 //---------------------------------------------------------
+// calculate a width in pixels of a text by key
+//---------------------------------------------------------
+int TextMgr::GetTextWidth(const eFontType type, const char* key)
+{
+    assert(key && key[0] == '$');
+    
+    const auto& it = keyToText_.find(key);
+    const wchar_t* text = it->second.c_str();
+
+    uint8 convStr[512];
+    Utf16ToWin1251(text, convStr, sizeof(convStr));
+    const char* str = (const char*)convStr;
+
+    Font* pFont = &fonts_[type];
+    assert(pFont);
+
+    const size_t len = strlen(str);
+    int width = 0;
+
+    for (size_t i = 0; i < len; ++i)
+    {
+        width += pFont->GetCharWidth(str[i]);
+    }
+
+    return width;
+}
+
+//---------------------------------------------------------
 // helper for drawing input text onto the screen
 //---------------------------------------------------------
 void TextMgr::DrawText(const wchar_t* str)
@@ -673,9 +715,21 @@ void TextMgr::DrawTextShadowed(const wchar_t* str)
             dstRectTxt.y0 + shadowOffY_,
             dstRectTxt.y1 + shadowOffY_,
         };
-        g_Render.DrawRect(pFontTex, srcRect, dstRectShad, shadowColor_, 0, NULL, 0.0f);
+
+        g_Render.DrawRect(pFontTex,
+                          srcRect, 
+                          dstRectShad, 
+                          shadowColor_, 
+                          NO_FLIP, 
+                          NO_ROTATION_CENTER, 
+                          NO_ROTATION);
 
         // second, draw a char by itself...
-        g_Render.DrawRect(pFontTex, srcRect, dstRectTxt, textColor_, 0, NULL, 0.0f);
+        g_Render.DrawRect(pFontTex, 
+                          srcRect, 
+                          dstRectTxt, 
+                          textColor_, NO_FLIP,
+                          NO_ROTATION_CENTER,
+                          NO_ROTATION);
     }
 }

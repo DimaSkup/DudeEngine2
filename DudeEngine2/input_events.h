@@ -16,7 +16,7 @@
 #ifndef EVENTS_H
 #define EVENTS_h
 
-#include "types.h"
+#include <inttypes.h>
 
 enum eInputEventType
 {
@@ -212,17 +212,17 @@ enum eKeyCode
 
 struct EventMouse
 {
-    uint8      type;
+    uint8_t    type;
     int        x, y;
 };
 
 struct MouseBtnState
 {
-    uint32 clickX	 : 14;  // updates only once when button is pressed
-    uint32 clickY	 : 14;
-    uint32 bPressed	 : 1;
-    uint32 bDown	 : 1;
-    uint32 bReleased : 1;
+    uint32_t clickX	 : 14;  // screen coords where button was clicked
+    uint32_t clickY	 : 14;
+    uint32_t bPressed	 : 1;   // flag is active only for 1 frame, when we have just clicked on the button
+    uint32_t bDown	 : 1;
+    uint32_t bReleased : 1;   // flag is active only for 1 frame, when we have just released the button
 };
 
 struct Mouse
@@ -240,7 +240,7 @@ struct EventKeyboard
 
 struct EventQuit
 {
-    uint8 type;
+    uint8_t type;
 };
 
 struct InputEvent

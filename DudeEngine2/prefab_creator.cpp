@@ -25,6 +25,7 @@
 #include "components/trigger.h"
 #include "components/life_timer.h"
 #include "components/hierarchy.h"
+#include "components/player.h"
 
 #include "entity_save_load.h"
 
@@ -51,11 +52,12 @@ void CreatePrefabsBranches();
 void CreatePrefabsBushes();
 void CreatePrefabsGrass();
 
+void CreatePrefabDungeonProps();
+
 void CreateBarrelPrefab();
 void CreateScarecrowPrefab();
 void CreateChestPrefabs();
 void CreateStrawPrefab();
-void CreateCastle01Prefab();
 void CreatePrefabCastleBroken();
 void CreatePrefabsGraves();
 
@@ -99,7 +101,6 @@ void CreateAllPrefabs()
     CreatePrefabEnemyHuman();
 
     // buildings
-    CreateCastle01Prefab();
     CreatePrefabCastleBroken();
 
     // props
@@ -110,6 +111,8 @@ void CreateAllPrefabs()
     CreateScarecrowPrefab();
     CreateStrawPrefab();
     CreateChestPrefabs();
+
+    CreatePrefabDungeonProps();
 
 
     CreatePrefabWallBoxCollider();
@@ -301,8 +304,18 @@ void CreatePrefabEnemySkeleton()
     const float damage = 10.0f;
 
     // collider
-    const Vec2i colliderCenter = { 62, 103 };
-    const int colliderRadius = 15;
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.pos = { 62, 103 };
+    colliderParams.radius = 15;
+    colliderParams.bSolid = true;
+
+    // enemy
+    EnemyInitParams enemyParams;
+    enemyParams.type             = ENEMY_TYPE_SKELETON;
+    enemyParams.attackRadius     = 32;
+    enemyParams.speed            = 100;
+    enemyParams.visibilityRadius = 500;
 
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
@@ -319,10 +332,10 @@ void CreatePrefabEnemySkeleton()
         g_AssetMgr.GetAnim("skeleton_block"),
         bFixedOnScreen);
 
-    pPrefab->AddComponent<Enemy>(ENEMY_TYPE_SKELETON);
+    pPrefab->AddComponent<Enemy>(enemyParams);
     pPrefab->AddComponent<Health>(currHP, maxHP, healPerSec);
     pPrefab->AddComponent<Damage>(attackCooldownSec, damage);
-    pPrefab->AddComponent<Collider>(colliderCenter, colliderRadius);
+    pPrefab->AddComponent<Collider>(colliderParams);
 
     spr.SetSrcRectSize(sz);
     spr.PlayAnimation(ANIM_TYPE_MOVE);
@@ -399,8 +412,18 @@ void CreatePrefabEnemySpider()
     const float damage = 10.0f;
 
     // collider
-    const Vec2i colliderCenter = { 64, 64 };
-    const int colliderRadius = 32;
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.size = { 64, 64 };
+    colliderParams.radius = 32;
+    colliderParams.bSolid = true;
+
+    // enemy
+    EnemyInitParams enemyParams;
+    enemyParams.type             = ENEMY_TYPE_SPIDER;
+    enemyParams.attackRadius     = 50;
+    enemyParams.speed            = 100;
+    enemyParams.visibilityRadius = 500;
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
@@ -419,11 +442,10 @@ void CreatePrefabEnemySpider()
     spr.SetSrcRectSize(sz);
     spr.PlayAnimation(ANIM_TYPE_MOVE);
 
-    pPrefab->AddComponent<Enemy>(ENEMY_TYPE_SPIDER);
+    pPrefab->AddComponent<Enemy>(enemyParams);
     pPrefab->AddComponent<Health>(currHP, maxHP, healPerSec);
     pPrefab->AddComponent<Damage>(attackCooldownSec, damage);
-    pPrefab->AddComponent<Collider>(colliderCenter, colliderRadius);
-
+    pPrefab->AddComponent<Collider>(colliderParams);
 }
 
 //---------------------------------------------------------
@@ -438,17 +460,23 @@ void CreatePrefabEnemyBat()
 
     const TexID idleTexId   = g_AssetMgr.GetTexId("bat_idle");
     const TexID deathTexId  = g_AssetMgr.GetTexId("bat_death");
+    const TexID attackTexId = g_AssetMgr.GetTexId("bat_attack");
     const TexID shadowTexId = g_AssetMgr.GetTexId("bat_shadow");
 
     // create animations
-    const int idleAnimSpeedMs = 100;
+    const int idleAnimSpeedMs = 75;
     const int idleNumFrames   = 8;
-    const int deathAnimSpeedMs = 72;
-    const int deathNumFrames   = 11;
+    const int attackAnimSpeedMs = 75;
+    const int attackNumFrames = 6;
+    const int deathAnimSpeedMs = 100;
+    const int deathNumFrames   = 6;
     const bool bLooped = true;
 
     if (!g_AssetMgr.HasAnimByName("bat_idle"))
         g_AssetMgr.AddAnim("bat_idle", idleTexId, idleAnimSpeedMs, idleNumFrames, bLooped);
+
+    if (!g_AssetMgr.HasAnimByName("bat_attack"))
+        g_AssetMgr.AddAnim("bat_attack", attackTexId, attackAnimSpeedMs, attackNumFrames, bLooped);
 
     if (!g_AssetMgr.HasAnimByName("bat_death"))
         g_AssetMgr.AddAnim("bat_death", deathTexId, deathAnimSpeedMs, deathNumFrames, !bLooped);
@@ -459,8 +487,8 @@ void CreatePrefabEnemyBat()
 
     // transform (position, size, scale)
     const Vec2 p = { 0, 0 };
-    const Vec2i sz = { 32, 32 };
-    const int scale = 4;
+    const Vec2i sz = { 96, 96 };
+    const int scale = 2;
 
     // sprite 
     const bool bFixedOnScreen = false;
@@ -473,11 +501,22 @@ void CreatePrefabEnemyBat()
     const float damage = 10.0f;
 
     // collider
-    const Vec2i colliderCenter = { 56, 64 };
-    const int colliderRadius = 19;
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.pos = { 56, 64 };
+    colliderParams.radius = 19;
+    colliderParams.bSolid = false;
 
     const Animation& idleAnim = g_AssetMgr.GetAnim("bat_idle");
+    const Animation& attackAnim = g_AssetMgr.GetAnim("bat_attack");
     const Animation& deathAnim = g_AssetMgr.GetAnim("bat_death");
+
+    // enemy
+    EnemyInitParams enemyParams;
+    enemyParams.type             = ENEMY_TYPE_BAT;
+    enemyParams.attackRadius     = 30;
+    enemyParams.speed            = 200;
+    enemyParams.visibilityRadius = 500;
 
     //
     // create prefab and add component
@@ -485,35 +524,21 @@ void CreatePrefabEnemyBat()
     Entity* pBat = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
                   pBat->AddComponent<Transform>(p, sz, scale);
-                  pBat->AddComponent<Enemy>(ENEMY_TYPE_BAT);
+                  pBat->AddComponent<Enemy>(enemyParams);
                   pBat->AddComponent<Health>(currHP, maxHP, healPerSec);
                   pBat->AddComponent<Damage>(attackCooldownSec, damage);
 
-    Collider& c = pBat->AddComponent<Collider>(colliderCenter, colliderRadius);
+    Collider& c = pBat->AddComponent<Collider>(colliderParams);
     Sprite& spr = pBat->AddComponent<Sprite>(idleAnim,
                                              idleAnim,           // move
-                                             idleAnim,           // attack
+                                             attackAnim,
                                              deathAnim,
                                              idleAnim,           // damage
                                              idleAnim,           // block
                                              bFixedOnScreen);
 
-    Hierarchy& batHierarchy = pBat->AddComponent<Hierarchy>();
-
-    c.SetSolid(false);
-    spr.SetSrcRectSize(sz);
-    spr.PlayAnimation(ANIM_TYPE_MOVE);
-
-
-    // create a prefab for bat's shadow (will be a child entity for the bat)
-    Entity* pShadow = g_EnttMgr.AddPrefab("bat_shadow", LAYER_GND_DECAL);
-                               pShadow->AddComponent<Transform>(p, sz, scale);
-    Hierarchy& shadHierarchy = pShadow->AddComponent<Hierarchy>();
-    Sprite&        shadowSpr = pShadow->AddComponent<Sprite>(shadowTexId, bFixedOnScreen);
-    
-    shadowSpr.SetSrcRectSize(sz);
-    batHierarchy.AddChild(pShadow);
-    shadHierarchy.SetRelativePos(10, 70);
+    spr.SetSrcRectSize({96, 80});
+    spr.PlayAnimation(ANIM_TYPE_IDLE);
 }
 
 //---------------------------------------------------------
@@ -554,18 +579,22 @@ void CreatePrefabWallBoxCollider()
     if (g_EnttMgr.HasPrefab(prefabName))
         return;
 
+    // transformation
     const Vec2 pos = { 0,0 };
     const Vec2i sz = { 128, 128 };
     const int scale = 1;
 
-    const Vec2i colliderPos = { 0,0 };
-    const Vec2i colliderSz = { 128, 128 };
+    // collider
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_BOX;
+    colliderParams.pos = { 0, 0 };
+    colliderParams.size = { 128, 128 };
+    colliderParams.bSolid = true;
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
     pPrefab->AddComponent<Transform>(pos, sz, scale);
-    pPrefab->AddComponent<Collider>(colliderPos, colliderSz);
+    pPrefab->AddComponent<Collider>(colliderParams);
 }
-
 
 //---------------------------------------------------------
 // create an entity which will be used as a prefab for explosions
@@ -576,7 +605,6 @@ void CreatePrefabExplosion()
 
     if (g_EnttMgr.HasPrefab(prefabName))
         return;
-
 
     // transform (position, size, scale)
     const Vec2 p = { 0,0 };
@@ -693,19 +721,193 @@ void CreatePrefabSunflower()
     const bool bFixedOnScreen = true;
 
     // collider
-    const Vec2i colliderCenter = { 64, 81 };
-    const int colliderRadius = 33;
-
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.pos = { 64, 81 };
+    colliderParams.radius = 33;
+    colliderParams.bSolid = true;
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
     // add and setup components
                   pPrefab->AddComponent<Transform>(p, sz, scale);
-                  pPrefab->AddComponent<Collider>(colliderCenter, colliderRadius);
+                  pPrefab->AddComponent<Collider>(colliderParams);
     Sprite& spr = pPrefab->AddComponent<Sprite>(atlasTexId, !bFixedOnScreen);
 
     spr.SetSrcRectPos({ 0, 160 });
     spr.SetSrcRectSize(sz);
+}
+
+//---------------------------------------------------------
+// dungeon props
+//---------------------------------------------------------
+void CreatePrefabDungeonProps()
+{
+    const char* prefabNames[] = {
+        "column01_",
+        "column01Broken_",
+        "vase01_",
+        "vaseBroken01_",
+        "chest01_",
+        "chandelier01_",
+        "chandelier02_",
+    };
+
+    const char* shadPrefabNames[] = {
+        "shadColumn01_",
+        "shadColumn01Broken_",
+        "shadVase01_",
+        "shadVaseBroken01_",
+        "shadChest01_",
+        "shadChandelier01_",
+        "shadChandelier02_",
+    };
+
+    const size_t numPrefabs = ARRAY_SIZE(prefabNames);
+
+    const TexID texId0 = g_AssetMgr.GetTexId("column01");
+    const TexID texId1 = g_AssetMgr.GetTexId("column01_broken");
+    const TexID texId2 = g_AssetMgr.GetTexId("vase01");
+    const TexID texId3 = g_AssetMgr.GetTexId("vase_broken01");
+    const TexID texId4 = g_AssetMgr.GetTexId("chest01");
+    const TexID texId5 = g_AssetMgr.GetTexId("chandelier01");
+    const TexID texIds[] = { texId0, texId1, texId2, texId3, texId4, texId5, texId5 };
+
+    // transform (position, size, scale)
+    const Vec2 p = { 0,0 };
+    const Vec2i sizes[] = {
+        {37, 99},       // column01
+        {53, 99},       // column01 broken
+        {18, 42},       // vase01
+        {18, 23},       // vase01 broken
+        {42, 38},       // chest01
+        {80, 155},       // chandelier01
+        {80, 155},       // chandelier02
+    };
+    const int scales[] = { 3, 2, 2, 2, 2, 1, 1 };
+    const bool bFixedOnScreen = false;
+
+    // sprite
+
+    const Vec2i srcRectPos[] = {
+        {0, 0},
+        {0, 0},
+        {0, 0},
+        {0, 0},
+        {0, 0},
+        {0, 0},
+        {48, 0},
+    };
+
+    const Vec2i srcRectSize[] = {
+        {37, 112},
+        {34, 64},
+        {18, 42},
+        {18, 23},
+        {52, 50},
+        {48, 88},
+        {48, 88},
+    };
+
+    // shadows params
+    const Vec2i shadSizes[] = {
+        {64, 48},
+        {111, 74},
+        {27, 13},
+        {27, 13},
+        {76, 35},
+        {77, 42},
+        {77, 42},
+    };
+
+    const Vec2i shadSrcRectPos[] = {
+        {48, 48},
+        {48, 16},
+        {18, 29},
+        {19, 10},
+        {52, 15},
+        {96, 64},
+        {96, 64},
+    };
+
+    const Vec2i shadSrcRectSize[] = {
+        {64, 48},
+        {80, 48},
+        {27, 13},
+        {27, 13},
+        {76, 35},
+        {48, 24},
+        {48, 24},
+    };
+
+    const Vec2 shadRelPos[] = {
+        {-38,196},
+        {-56,105},
+        {-8,68},
+        {-8,30},
+        {-28,36},
+        { 3,129},
+        { 3,129},
+    };
+
+    // collider
+    ColliderInitParams colliderParams[] = {
+        { .type = COLLIDER_BOX,    .pos = {0, 226},  .size = { 112, 67 }, .bSolid = true },
+        { .type = COLLIDER_BOX,    .pos = {0, 131},  .size = { 106, 68 }, .bSolid = true },
+
+        { .type = COLLIDER_CIRCLE, .pos = {19, 80},  .radius = 20,        .bSolid = true },
+        { .type = COLLIDER_CIRCLE, .pos = {18, 49},  .radius = 20,        .bSolid = true },
+
+        { .type = COLLIDER_BOX,    .pos = {0, 29},   .size = {85, 64},    .bSolid = true},
+
+        {.type = COLLIDER_CIRCLE,  .pos = {38, 144}, .radius = 23,        .bSolid = true },
+        {.type = COLLIDER_CIRCLE,  .pos = {38, 144}, .radius = 23,        .bSolid = true },
+    };
+
+    // check to prevent fuckup
+    assert(numPrefabs == ARRAY_SIZE(texIds));
+    assert(numPrefabs == ARRAY_SIZE(sizes));
+    assert(numPrefabs == ARRAY_SIZE(scales));
+    assert(numPrefabs == ARRAY_SIZE(colliderParams));
+
+    assert(numPrefabs == ARRAY_SIZE(srcRectPos));
+    assert(numPrefabs == ARRAY_SIZE(srcRectSize));
+
+    assert(numPrefabs == ARRAY_SIZE(shadPrefabNames));
+    assert(numPrefabs == ARRAY_SIZE(shadSizes));
+    assert(numPrefabs == ARRAY_SIZE(shadSrcRectPos));
+    assert(numPrefabs == ARRAY_SIZE(shadSrcRectSize));
+
+    for (size_t i = 0; i < numPrefabs; ++i)
+    {
+        //
+        // add prefab and setup components
+        //
+        Entity* pPrefab = g_EnttMgr.AddPrefab(prefabNames[i], LAYER_ENTITY);
+
+                      pPrefab->AddComponent<Transform>(p, sizes[i], scales[i]);
+                      pPrefab->AddComponent<Collider>(colliderParams[i]);
+        Sprite& spr = pPrefab->AddComponent<Sprite>(texIds[i], bFixedOnScreen);
+
+        spr.SetSrcRectPos(srcRectPos[i]);
+        spr.SetSrcRectSize(srcRectSize[i]);
+
+        Hierarchy& parentHierarchy = pPrefab->AddComponent<Hierarchy>();
+
+        //
+        // add shadow as a child
+        //
+        Entity* pShad = g_EnttMgr.AddPrefab(shadPrefabNames[i], LAYER_GND_DECAL);
+                                    pShad->AddComponent<Transform>(p, shadSizes[i], scales[i]);
+        Hierarchy& childHierarchy = pShad->AddComponent<Hierarchy>();
+        Sprite&           shadSpr = pShad->AddComponent<Sprite>(texIds[i], bFixedOnScreen);
+
+        shadSpr.SetSrcRectPos(shadSrcRectPos[i]);
+        shadSpr.SetSrcRectSize(shadSrcRectSize[i]);
+
+        parentHierarchy.AddChild(pShad);
+        childHierarchy.SetRelativePos(shadRelPos[i]);
+    }
 }
 
 //---------------------------------------------------------
@@ -724,18 +926,21 @@ void CreateBarrelPrefab()
     const Vec2 p = { 0,0 };
     const Vec2i sz = { 32, 32 };
     const int scale = 4;
-    const bool bFixedOnScreen = true;
+    const bool bFixedOnScreen = false;
 
     // collider
-    const Vec2i colliderCenter = { 64, 81 };
-    const int colliderRadius = 33;
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.pos = { 64, 81 };
+    colliderParams.radius = 33;
+    colliderParams.bSolid = true;
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
     // add and setup components
                   pPrefab->AddComponent<Transform>(p, sz, scale);
-                  pPrefab->AddComponent<Collider>(colliderCenter, colliderRadius);
-    Sprite& spr = pPrefab->AddComponent<Sprite>(atlasTexId, !bFixedOnScreen);
+                  pPrefab->AddComponent<Collider>(colliderParams);
+    Sprite& spr = pPrefab->AddComponent<Sprite>(atlasTexId, bFixedOnScreen);
 
     spr.SetSrcRectPos({ 0, 0 });
     spr.SetSrcRectSize({ 32, 32 });
@@ -760,14 +965,17 @@ void CreateScarecrowPrefab()
     const bool bFixedOnScreen = true;
 
     // collider
-    const Vec2i colliderCenter = { 62, 103 };
-    const int colliderRadius = { 15 };
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.pos = { 62, 103 };
+    colliderParams.radius = 15;
+    colliderParams.bSolid = true;
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
     // add and setup components
                   pPrefab->AddComponent<Transform>(p, sz, scale);
-                  pPrefab->AddComponent<Collider>(colliderCenter, colliderRadius);
+                  pPrefab->AddComponent<Collider>(colliderParams);
     Sprite& spr = pPrefab->AddComponent<Sprite>(atlasTexId, !bFixedOnScreen);
 
     spr.SetSrcRectPos({ 32, 0 });
@@ -782,8 +990,8 @@ void CreateChestPrefabs()
     const char* nameChestClosed = "chest_closed_";
     const char* nameChestOpened = "chest_opened_";
 
-    if (g_EnttMgr.HasPrefab(nameChestClosed) && 
-        g_EnttMgr.HasPrefab(nameChestClosed))
+    if ((g_EnttMgr.HasPrefab(nameChestClosed) != 0) && 
+        (g_EnttMgr.HasPrefab(nameChestClosed) != 0))
         return;
 
     const TexID atlasTexId = g_AssetMgr.GetTexId("entts_atlas");
@@ -792,11 +1000,15 @@ void CreateChestPrefabs()
     const Vec2 p = { 0,0 };
     const Vec2i sz = { 32, 32 };
     const int scale = 4;
-    const bool bFixedOnScreen = true;
+    const bool bFixedOnScreen = false;
 
     // collider
-    const Vec2i colliderPos = { 27, 65 };
-    const Vec2i colliderSz = { 70, 30 };
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_BOX;
+    colliderParams.pos = { 27, 65 };
+    colliderParams.size = { 70, 30 };
+    colliderParams.bSolid = true;
+ 
 
     Entity* pChestClosed = g_EnttMgr.AddPrefab(nameChestClosed, LAYER_ENTITY);
     Entity* pChestOpened = g_EnttMgr.AddPrefab(nameChestOpened, LAYER_ENTITY);
@@ -805,11 +1017,11 @@ void CreateChestPrefabs()
     pChestClosed->AddComponent<Transform>(p, sz, scale);
     pChestOpened->AddComponent<Transform>(p, sz, scale);
 
-    pChestClosed->AddComponent<Collider>(colliderPos, colliderSz);
-    pChestOpened->AddComponent<Collider>(colliderPos, colliderSz);
+    pChestClosed->AddComponent<Collider>(colliderParams);
+    pChestOpened->AddComponent<Collider>(colliderParams);
 
-    Sprite& sprClosed = pChestClosed->AddComponent<Sprite>(atlasTexId, !bFixedOnScreen);
-    Sprite& sprOpened = pChestOpened->AddComponent<Sprite>(atlasTexId, !bFixedOnScreen);
+    Sprite& sprClosed = pChestClosed->AddComponent<Sprite>(atlasTexId, bFixedOnScreen);
+    Sprite& sprOpened = pChestOpened->AddComponent<Sprite>(atlasTexId, bFixedOnScreen);
 
     sprClosed.SetSrcRectPos({ 0, 32 });
     sprClosed.SetSrcRectSize(sz);
@@ -833,54 +1045,24 @@ void CreateStrawPrefab()
     const Vec2 p = { 0,0 };
     const Vec2i sz = { 32, 32 };
     const int scale = 4;
-    const bool bFixedOnScreen = true;
-
-    // collider
-    const Vec2i colliderCenter = { 62, 81 };
-    const int colliderRadius = { 36 };
-
-    Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
-
-    // add components
-                  pPrefab->AddComponent<Transform>(p, sz, scale);
-                  pPrefab->AddComponent<Collider>(colliderCenter, colliderRadius);
-    Sprite& spr = pPrefab->AddComponent<Sprite>(atlasTexId, !bFixedOnScreen);
-
-    spr.SetSrcRectPos({ 64, 0 });
-    spr.SetSrcRectSize(sz);
-}
-
-//---------------------------------------------------------
-// create an entity which will be used as a prefab for castle 
-//---------------------------------------------------------
-void CreateCastle01Prefab()
-{
-    const char* prefabName = "castle_01_";
-
-    if (g_EnttMgr.HasPrefab(prefabName))
-        return;
-
-    const TexID texId = g_AssetMgr.GetTexId("castle_01");
-
-    // transform (position, size, scale)
-    const Vec2 p = { 0,0 };
-    const Vec2i sz = { 768, 768 };
-    const int scale = 1;
     const bool bFixedOnScreen = false;
 
     // collider
-    const Vec2i colliderPos = { 38, 556 };
-    const Vec2i colliderSz = { 703, 208 };
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.pos = { 62, 81 };
+    colliderParams.radius = 36;
+    colliderParams.bSolid = true;
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
     // add components
                   pPrefab->AddComponent<Transform>(p, sz, scale);
-                  pPrefab->AddComponent<Collider>(colliderPos, colliderSz);
-    Sprite& spr = pPrefab->AddComponent<Sprite>(texId, bFixedOnScreen);
+                  pPrefab->AddComponent<Collider>(colliderParams);
+    Sprite& spr = pPrefab->AddComponent<Sprite>(atlasTexId, bFixedOnScreen);
 
-    spr.SetSrcRectPos({ 0, 0 });
-    spr.SetSrcRectSize({ 128, 128 });
+    spr.SetSrcRectPos({ 64, 0 });
+    spr.SetSrcRectSize(sz);
 }
 
 //---------------------------------------------------------
@@ -922,8 +1104,11 @@ void CreatePrefabsGraves()
     const int scale = 4;
 
     // collider
-    const Vec2i colliderPos = { 37,70 };
-    const Vec2i colliderSz = { 53,37 };
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_BOX;
+    colliderParams.pos = { 37, 70 };
+    colliderParams.size = { 53, 37 };
+    colliderParams.bSolid = true;
 
     // sprite
     const TexID gravesTexId   = g_AssetMgr.GetTexId("graves");
@@ -950,7 +1135,7 @@ void CreatePrefabsGraves()
             Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
                           pPrefab->AddComponent<Transform>(p, sz, scale);
-                          pPrefab->AddComponent<Collider>(colliderPos, colliderSz);
+                          pPrefab->AddComponent<Collider>(colliderParams);
             Sprite& spr = pPrefab->AddComponent<Sprite>(gravesTexId, bFixedOnScreen);
 
             spr.SetSrcRectPos(srcRectPos);
@@ -979,8 +1164,11 @@ void CreatePrefabTeleport(const EventID onEnter, const char* levelName)
     const bool bFixedOnScreen = true;
 
     // collider
-    const Vec2i colliderPos = { 0, 0 };
-    const Vec2i colliderSz = { 100, 100 };
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_BOX;
+    colliderParams.pos = { 0, 0 };
+    colliderParams.size = { 100, 100 };
+    colliderParams.bSolid = false;
 
     // trigger
     TriggerInitParams trigParams;
@@ -993,12 +1181,9 @@ void CreatePrefabTeleport(const EventID onEnter, const char* levelName)
     // create and setup a new prefab
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
-                  pPrefab->AddComponent<Transform>(p, sz, scale);
-                  pPrefab->AddComponent<Trigger>(trigParams);
-    Collider& c = pPrefab->AddComponent<Collider>(colliderPos, colliderSz);
-
-    // we can move through this collider
-    c.SetSolid(false);
+    pPrefab->AddComponent<Transform>(p, sz, scale);
+    pPrefab->AddComponent<Trigger>(trigParams);
+    pPrefab->AddComponent<Collider>(colliderParams);
 }
 
 //---------------------------------------------------------
@@ -1017,8 +1202,11 @@ void CreatePrefabEmptyTrigger()
     const int scale = 1;
 
     // collider
-    const Vec2i colliderPos = { 0, 0 };
-    const Vec2i colliderSz = { sz.w, sz.h };
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_BOX;
+    colliderParams.pos = { 0, 0 };
+    colliderParams.size = { sz.w, sz.h };
+    colliderParams.bSolid = false;
 
     // trigger
     TriggerInitParams trigParams;
@@ -1030,12 +1218,9 @@ void CreatePrefabEmptyTrigger()
     // create and setup a new trigger
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
-                  pPrefab->AddComponent<Transform>(p, sz, scale);
-                  pPrefab->AddComponent<Trigger>(trigParams);
-    Collider& c = pPrefab->AddComponent<Collider>(colliderPos, colliderSz);
-
-    // we can move through this collider
-    c.SetSolid(false);
+    pPrefab->AddComponent<Transform>(p, sz, scale);
+    pPrefab->AddComponent<Trigger>(trigParams);
+    pPrefab->AddComponent<Collider>(colliderParams);
 }
 
 //---------------------------------------------------------
@@ -1058,14 +1243,18 @@ void CreatePrefabGravePit()
     const bool bFixedOnScreen = false;
 
     // collider
-    const Vec2i colliderPos = { 20, 26 };
-    const Vec2i colliderSz = { 85,140 };
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_BOX;
+    colliderParams.pos = { 20, 26};
+    colliderParams.size = { 85, 140 };
+    colliderParams.bSolid = true;
+ 
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
 
-    Transform&  t = pPrefab->AddComponent<Transform>(p, sz, scale);
-    Sprite&   spr = pPrefab->AddComponent<Sprite>(texId, bFixedOnScreen);
-    Collider& col = pPrefab->AddComponent<Collider>(colliderPos, colliderSz);
+                  pPrefab->AddComponent<Transform>(p, sz, scale);
+                  pPrefab->AddComponent<Collider>(colliderParams);
+    Sprite& spr = pPrefab->AddComponent<Sprite>(texId, bFixedOnScreen);
 
     spr.SetSrcRectPos({ 0, 0 });
     spr.SetSrcRectSize(sz);
@@ -1102,8 +1291,11 @@ void CreatePrefabCampfire()
     const Animation& anim = g_AssetMgr.GetAnim(animName);
 
     // collider 
-    const Vec2i colliderCenter = { 122, 183 };
-    const int colliderRadius = 78;
+    ColliderInitParams colliderParams;
+    colliderParams.type = COLLIDER_CIRCLE;
+    colliderParams.pos = { 122, 183 };
+    colliderParams.radius = 78;
+    colliderParams.bSolid = true;
 
     // hierarchy
     EntityID parentId = INVALID_ENTT_ID;    // no parent
@@ -1115,7 +1307,7 @@ void CreatePrefabCampfire()
     //
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
                            pPrefab->AddComponent<Transform>(p, sz, scale);
-                           pPrefab->AddComponent<Collider>(colliderCenter, colliderRadius);
+                           pPrefab->AddComponent<Collider>(colliderParams);
     Hierarchy& hierarchy = pPrefab->AddComponent<Hierarchy>();
     Sprite&          spr = pPrefab->AddComponent<Sprite>(anim, bFixedOnScreen);
     spr.SetSrcRectSize(sz);
@@ -1586,32 +1778,21 @@ void CreatePrefabsTrees()
 
 
     // colliders
-    const Vec2i colliderRectPos[] = {
-        { 200, 352 },       // tree dead 1
-        { 180, 427 },       // tree dead 2
-        { 0,0 },
-        { 0,0 },
-        { 0,0 },
-
-        { 0,0 },
-        { 104,520 },          // tree pine
-        { 104,520 },          // tree oak1
+    ColliderInitParams collidersParams[] = {
+        {.type = COLLIDER_BOX,    .pos = {200, 352}, .size = { 85, 85 },  .bSolid = true }, // tree dead1
+        {.type = COLLIDER_BOX,    .pos = {180, 427}, .size = { 158, 62 }, .bSolid = true }, // tree ded2
+      
+        {.type = COLLIDER_BOX,    .pos = {0, 0},     .size = { 98, 98 },  .bSolid = true },
+        {.type = COLLIDER_BOX,    .pos = {0, 0},     .size = { 98, 98 },  .bSolid = true },
+        {.type = COLLIDER_BOX,    .pos = {0, 0},     .size = { 98, 98 },  .bSolid = true },
+      
+        {.type = COLLIDER_BOX,    .pos = {0, 0},     .size = { 98, 98 },  .bSolid = true },
+        {.type = COLLIDER_BOX,    .pos = {104, 520}, .size = { 128, 56},  .bSolid = true }, // tree pine
+        {.type = COLLIDER_BOX,    .pos = {104, 520}, .size = { 128, 56},  .bSolid = true }, // tree oak1
     };
 
-    const Vec2i colliderRectSz[] = {
-        { 85,85 },          // tree dead 1
-        { 158,62 },         // tree dead 2
-
-        {98,98},
-        {98,98},
-        {98,98},
-
-        {98,98},
-        {128,56},            // tree pine
-        {128,56},            // tree oak1
-    };
-
-    const TreeColliderParams collidersParams[] = {
+    // additional (child) colliders' params
+    const TreeColliderParams additionalCollidersParams[] = {
         // tree_dead01
         {
             .LCircleSizeW  = {88,88},
@@ -1733,8 +1914,8 @@ void CreatePrefabsTrees()
         Entity* p = g_EnttMgr.AddPrefab(prefabNames[i], LAYER_ENTITY);
 
                         p->AddComponent<Transform>(pos, sizes[i], scales[i]);
+                        p->AddComponent<Collider>(collidersParams[i]);
         Hierarchy&  h = p->AddComponent<Hierarchy>();
-        Collider& col = p->AddComponent<Collider>(colliderRectPos[i], colliderRectSz[i]);
         Sprite&   spr = p->AddComponent<Sprite>(texIds[i], bFixedOnScreen);
        
         spr.SetSrcRectPos(srcRectPos[i]);
@@ -1751,14 +1932,23 @@ void CreatePrefabsTrees()
         Entity* pCol1 = g_EnttMgr.AddPrefab(colliderNameC0, LAYER_ENTITY);
         Entity* pCol2 = g_EnttMgr.AddPrefab(colliderNameC1, LAYER_ENTITY);
 
-        const int colliderScale = 1;
-        const TreeColliderParams& params = collidersParams[i];
+        const int scale = 1;
+        const TreeColliderParams& params = additionalCollidersParams[i];
 
-        pCol1->AddComponent<Transform>(pos, params.LCircleSizeW, colliderScale);
-        pCol2->AddComponent<Transform>(pos, params.RCircleSizeW, colliderScale);
+        pCol1->AddComponent<Transform>(pos, params.LCircleSizeW, scale);
+        pCol2->AddComponent<Transform>(pos, params.RCircleSizeW, scale);
 
-        pCol1->AddComponent<Collider>(params.LCircleCenter, params.LCircleRadius);
-        pCol2->AddComponent<Collider>(params.RCircleCenter, params.RCircleRadius);
+        ColliderInitParams colliderParams;
+        colliderParams.type   = COLLIDER_CIRCLE;
+        colliderParams.bSolid = true;
+
+        colliderParams.pos    = params.LCircleCenter;
+        colliderParams.radius = params.LCircleRadius;
+        pCol1->AddComponent<Collider>(colliderParams);
+
+        colliderParams.pos    = params.RCircleCenter;
+        colliderParams.radius = params.RCircleRadius;
+        pCol2->AddComponent<Collider>(colliderParams);
 
         Hierarchy& hc1 = pCol1->AddComponent<Hierarchy>();
         Hierarchy& hc2 = pCol2->AddComponent<Hierarchy>();
@@ -1839,4 +2029,119 @@ void CreatePrefabsTrees()
     spr->SetColor(255, 255, 255, 188);
     pTree->GetComponent<Hierarchy>()->AddChild(pShadow);
     h->SetRelativePos({ 132, 302 });
+}
+
+//---------------------------------------------------------
+
+void CreatePlayerAnimations()
+{
+    const TexID idleTexId   = g_AssetMgr.LoadTexture("knight_idle",   "assets/images/knight/idle.png");
+    const TexID moveTexId   = g_AssetMgr.LoadTexture("knight_move",   "assets/images/knight/walk.png");
+    const TexID attackTexId = g_AssetMgr.LoadTexture("knight_attack", "assets/images/knight/attack.png");
+    const TexID deathTexId  = g_AssetMgr.LoadTexture("knight_death",  "assets/images/knight/death.png");
+    const TexID damageTexId = g_AssetMgr.LoadTexture("knight_damage", "assets/images/knight/damage.png");
+    const TexID blockTexId  = g_AssetMgr.LoadTexture("knight_block",  "assets/images/knight/block.png");
+
+    const uint16 idleAnimSpeed   = 400;
+    const uint16 idleNumFrames   = 4;
+    const uint16 moveAnimSpeed   = 100;
+    const uint16 moveNumFrames   = 4;
+    const uint16 attackAnimSpeed = 50;
+    const uint16 attackNumFrames = 8;
+    const uint16 deathAnimSpeed  = 150;
+    const uint16 deathNumFrames  = 11;
+    const uint16 damageAnimSpeed = 100;
+    const uint16 damageNumFrames = 3;
+    const uint16 blockAnimSpeed  = 100;
+    const uint16 blockNumFrames  = 3;
+    const bool bLooped = true;
+
+    if (!g_AssetMgr.HasAnimByName("player_idle"))
+        g_AssetMgr.AddAnim("player_idle",   idleTexId,   idleAnimSpeed,   idleNumFrames,   bLooped);
+    
+    if (!g_AssetMgr.HasAnimByName("player_move"))
+        g_AssetMgr.AddAnim("player_move",   moveTexId,   moveAnimSpeed,   moveNumFrames,   bLooped);
+    
+    if (!g_AssetMgr.HasAnimByName("player_attack"))
+        g_AssetMgr.AddAnim("player_attack", attackTexId, attackAnimSpeed, attackNumFrames, bLooped);
+        
+    if (!g_AssetMgr.HasAnimByName("player_death"))
+        g_AssetMgr.AddAnim("player_death",  deathTexId,  deathAnimSpeed,  deathNumFrames,  !bLooped);
+
+    if (!g_AssetMgr.HasAnimByName("player_damage"))
+        g_AssetMgr.AddAnim("player_damage", damageTexId, damageAnimSpeed, damageNumFrames, bLooped);
+
+    if (!g_AssetMgr.HasAnimByName("player_block"))
+        g_AssetMgr.AddAnim("player_block",  blockTexId,  blockAnimSpeed,  blockNumFrames,  bLooped);
+}
+
+//---------------------------------------------------------
+// create and setup an entity of the player
+//---------------------------------------------------------
+void CreatePlayer()
+{
+    //CreatePlayerAnimations();
+    const Animation& attackAnim = g_AssetMgr.GetAnim("player_attack");
+
+    // transformation data
+    const Vec2 pos = { 0, 0 };
+    const Vec2i sz = { 224, 224 };
+    const int scale = 1;
+ 
+    // collider
+    ColliderInitParams colliderParams;
+    colliderParams.type   = COLLIDER_CIRCLE;
+    colliderParams.pos    = { 107, 200 };
+    colliderParams.radius = 21;
+    colliderParams.bSolid = true;
+
+    // health / damage
+    const int   currHP = 100;
+    const int   maxHP = 100;
+    const int   healPerSec = 1;
+    const int   attackDurationMs = (attackAnim.speed * attackAnim.numFrames);
+    const float attackCooldownSec = (float)attackDurationMs * 0.001f;
+    const float damage = 10.0f;
+
+    // player params
+    const float  playerSpeed = 300.0f;
+    const WeaponID currWpnId = g_AssetMgr.GetWpnIdByName("wpn_sword");
+    const Weapon*    pWeapon = g_AssetMgr.GetWpnById(currWpnId);
+
+    // keyboard control
+    KeyBindings keyBindings;
+    memset(&keyBindings, 0, sizeof(keyBindings));
+    keyBindings.codes[KEY_PLAYER_UP]    = GetKeycodeByName("w");
+    keyBindings.codes[KEY_PLAYER_LEFT]  = GetKeycodeByName("a");
+    keyBindings.codes[KEY_PLAYER_DOWN]  = GetKeycodeByName("s");
+    keyBindings.codes[KEY_PLAYER_RIGHT] = GetKeycodeByName("d");
+
+
+    //
+    // create and setup the main player
+    //
+    Entity* pPlayer = g_EnttMgr.AddEntt("player", LAYER_ENTITY);
+    assert(pPlayer->GetId() != INVALID_ENTT_ID);
+
+    pPlayer->AddComponent<Transform>(pos, sz, scale);
+    pPlayer->AddComponent<Keyboard>(keyBindings);
+    pPlayer->AddComponent<Player>(playerSpeed, currWpnId);
+    pPlayer->AddComponent<Damage>(pWeapon->cooldownSec, pWeapon->damage);
+    pPlayer->AddComponent<Health>(currHP, maxHP, healPerSec);
+    pPlayer->AddComponent<Collider>(colliderParams);
+
+    // setup a player's sprite (with multiple directions)
+    const bool bFixedOnScreen = false;
+    
+    Sprite& spr = pPlayer->AddComponent<Sprite>(
+        g_AssetMgr.GetAnim("player_idle"),
+        g_AssetMgr.GetAnim("player_move"),
+        attackAnim,
+        g_AssetMgr.GetAnim("player_death"),
+        g_AssetMgr.GetAnim("player_damage"),
+        g_AssetMgr.GetAnim("player_block"),
+        bFixedOnScreen);
+
+    spr.SetAnimDir(ANIM_DOWN);
+    spr.SetSrcRectSize({ 96,96 });
 }

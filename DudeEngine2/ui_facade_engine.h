@@ -17,7 +17,7 @@
 
 #include "types.h"
 #include "color.h"
-#include "vec.h"
+#include "vec2.h"
 #include "cvector.h"
 
 //---------------------------------------------------------
@@ -63,7 +63,6 @@ public:
     Vec2         GetEnttCenter(const EntityID id) const;
 
     void         SetEnttPos(const EntityID id, const Vec2 pos);
-    void         SetEnttVel(const EntityID id, const Vec2 vel);
     void         SetEnttLocalSize(const EntityID id, const Vec2i sz);
     void         SetEnttScale(const EntityID id, const int scale);
 
@@ -72,7 +71,7 @@ public:
     int          GetEnttScale(const EntityID id) const;
 
     void         SetEnttVelocity(const EntityID id, const Vec2 vel);
-    void         GetEnttVelocity(const EntityID id, Vec2& vel);
+    void         GetEnttVelocity(const EntityID id, Vec2& vel) const;
 
     const cvector<Entity*>& GetEnttsByLayer(eLayerType layer) const;
     bool         IsShowLayer(eLayerType layer) const;

@@ -18,16 +18,10 @@
 #include "ui_ed_state.h"
 #include "file_sys.h"
 #include "log.h"
-#include "game_state.h"
 #include "texture.h"
-#include "macros.h"
 
 #include <tinyfiledialogs/tinyfiledialogs.h>  // for using OS filesystem dialog window
-#include <stdio.h>
 #include <imgui.h>
-#include <math.h>
-
-
 
 //---------------------------------------------------------
 // default construct
@@ -102,13 +96,20 @@ void UI_EditorTilemap::Render()
         ImVec2 startPos = ImGui::GetCursorScreenPos();
         ImVec2 padding = { layoutOuterPadding_, layoutOuterPadding_ };
 
-        startPos += padding;
+        //startPos += padding;
         ImGui::SetCursorScreenPos(startPos);
 
         // Submit a 0x0 item to "claim" this space and extend the window boundaries
         ImGui::Dummy(ImVec2(0, 0));
 
-        DrawIcons(startPos.x, startPos.y);
+        //ImGui::SetNextWindowContentSize(ImVec2(0.0f, layoutOuterPadding_ + numLayoutRows_ * (layoutItemSize_.y + layoutItemSpacing_)));
+        //if (ImGui::BeginChild("Tiles", ImVec2(0.0f, -ImGui::GetTextLineHeightWithSpacing()), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoMove))
+        //{
+            //startPos = ImGui::GetCursorScreenPos();
+            DrawIcons(startPos.x, startPos.y);
+        //}
+        //ImGui::EndChild();
+
         ComputeIconsZooming(startPos.x, startPos.y, availWidth);
     }
     ImGui::EndChild();
@@ -125,19 +126,19 @@ void UI_EditorTilemap::UpdateEdLayout(float availWidth)
     if (bStretchSpacing_ == false)
         availWidth += floorf(layoutItemSpacing_ * 0.5f);
 
-    layoutItemSizeX_ = floorf(iconSize_);
-    layoutItemSizeY_ = layoutItemSizeX_;
+    layoutItemSize_.x = floorf(iconSize_);
+    layoutItemSize_.y = layoutItemSize_.x;
 
     // calc number of icons rows and columns
-    numLayoutCols_ = Max((int)(availWidth / (layoutItemSizeX_ + layoutItemSpacing_)), 1);
+    numLayoutCols_ = Max((int)(availWidth / (layoutItemSize_.x + layoutItemSpacing_)), 1);
     numLayoutRows_ = (numItems_ + numLayoutCols_ - 1) / numLayoutCols_;
 
     // when stretching: allocate remaining space to more spacing. Round before division, so item spacing may be non-integer
     if (bStretchSpacing_ && (numLayoutCols_ > 1))
-        layoutItemSpacing_ = floorf(availWidth - layoutItemSizeX_ * numLayoutCols_) / numLayoutCols_;
+        layoutItemSpacing_ = floorf(availWidth - layoutItemSize_.x * numLayoutCols_) / numLayoutCols_;
 
-    layoutItemStepX_         = layoutItemSizeX_ + layoutItemSpacing_;
-    layoutItemStepY_         = layoutItemSizeY_ + layoutItemSpacing_;
+    layoutItemStep_.x        = layoutItemSize_.x + layoutItemSpacing_;
+    layoutItemStep_.y        = layoutItemSize_.y + layoutItemSpacing_;
     layoutSelectableSpacing_ = Max(floorf(layoutItemSpacing_) - iconHitSpacing_, 0.0f);
     layoutOuterPadding_      = floorf(layoutItemSpacing_ * 0.5f);
 }
@@ -154,7 +155,7 @@ void UI_EditorTilemap::DrawIcons(float startPosX, float startPosY)
 
     const int     numCols = numLayoutCols_;
     const ImVec2 iconSize = { iconSize_, iconSize_ };
-    const ImVec2 itemSize = { layoutItemSizeX_, layoutItemSizeY_ };
+    const ImVec2 itemSize = { layoutItemSize_.x, layoutItemSize_.y };
 
     const float du = 1.0f / numTilesCols_;
     const float dv = 1.0f / numTilesRows_;
@@ -162,9 +163,8 @@ void UI_EditorTilemap::DrawIcons(float startPosX, float startPosY)
     // current texture atlas for the map
     const Texture* pTexTilemap = g_pFacadeEngine->GetTexTilemap();
 
-
     ImGuiListClipper clipper;
-    clipper.Begin(numLayoutRows_, layoutItemStepY_);
+    clipper.Begin(numLayoutRows_, layoutItemStep_.y);
 
     while (clipper.Step())
     {
@@ -180,9 +180,9 @@ void UI_EditorTilemap::DrawIcons(float startPosX, float startPosY)
                 ImGui::PushID(itemIdx);
 
                 // position of current item
-                const float itemOffsetX = (itemIdx % numCols) * layoutItemStepX_;
-                const float itemOffsetY = row * layoutItemStepY_;
-                const ImVec2    iconPos = { startPosX + itemOffsetX, startPosY + itemOffsetY };
+                const float itemOffsetX = startPosX + (itemIdx % numCols) * layoutItemStep_.x;
+                const float itemOffsetY = startPosY + row * layoutItemStep_.y;
+                const ImVec2    iconPos = { itemOffsetX, itemOffsetY };
 
                 ImGui::SetCursorScreenPos(iconPos);
                 ImGui::SetNextItemSelectionUserData(itemIdx);
@@ -219,7 +219,7 @@ void UI_EditorTilemap::DrawIcons(float startPosX, float startPosY)
 
                 // draw texture image
                 ImGui::SetCursorScreenPos(iconPos);
-
+      
                 int horizIdx = itemIdx % numTilesCols_;
                 int verticIdx = itemIdx / numTilesCols_;
 
@@ -249,6 +249,7 @@ void UI_EditorTilemap::DrawIcons(float startPosX, float startPosY)
     }
 
     clipper.End();
+    ImGui::Dummy(ImVec2(0, 0));
     ImGui::PopStyleColor(3);
 }
 
@@ -285,8 +286,8 @@ void UI_EditorTilemap::ComputeIconsZooming(
         return;
 
     // calculate hovered item index from mouse location
-    const float hoveredItemNX = (io.MousePos.x - startPosX + layoutItemSpacing_ * 0.5f) / layoutItemStepX_;
-    const float hoveredItemNY = (io.MousePos.y - startPosY + layoutItemSpacing_ * 0.5f) / layoutItemStepY_;
+    const float hoveredItemNX = (io.MousePos.x - startPosX + layoutItemSpacing_ * 0.5f) / layoutItemStep_.x;
+    const float hoveredItemNY = (io.MousePos.y - startPosY + layoutItemSpacing_ * 0.5f) / layoutItemStep_.y;
     const int  hoveredItemIdx = ((int)hoveredItemNY * numLayoutCols_) + (int)hoveredItemNX;
 
     // zoom
@@ -297,7 +298,7 @@ void UI_EditorTilemap::ComputeIconsZooming(
 
     // manipulate scroll so that we will land at the same Y location of currently hovered item
     float hoveredItemRelPosY = ((float)(hoveredItemIdx / numLayoutCols_) + fmodf(hoveredItemNY, 1.0f));
-    hoveredItemRelPosY *= layoutItemStepY_;
+    hoveredItemRelPosY *= layoutItemStep_.y;
     hoveredItemRelPosY += ImGui::GetStyle().WindowPadding.y;
 
     float mouseLocalY = io.MousePos.y - ImGui::GetWindowPos().y;
