@@ -26,6 +26,7 @@
 // forward declaration (pointer use only)
 //---------------------------------------------------------
 struct Texture;
+class Entity;
 
 //---------------------------------------------------------
 
@@ -43,7 +44,6 @@ public:
     enum eBtnState : uint8
     {
         BTN_STATE_DEFAULT,
-        //BTN_STATE_ON_HOVER,   // single event: button has just been hovered by mouse
         BTN_STATE_HOVERED,
         BTN_STATE_CLICK,      // single event: button has just been pressed
         BTN_STATE_DOWN,
@@ -97,6 +97,8 @@ public:
     };
 
 public:
+    GameStateMenu();
+
     virtual void Init()                 override;
     virtual void OnEnter()              override;
     virtual void ProcessInput()         override;
@@ -114,33 +116,30 @@ private:
         const EventID onClick,
         const EventID onRelease);
 
-    void UpdateButton(Button& btn);
-
+    void  UpdateButton(Button& btn);
     TexID GetBtnCurrTexture(const Button& btn) const;
+    bool  IsWithinButton(const Button& btn, const Vec2i p) const;
 
-    bool IsWithinButton(const Button& btn, const Vec2i p) const;
+    void DrawButtons();
 
 private:
+    Entity* pBackpanelEntt_;        // an animated (or not) panel behind the buttons
+
     Button buttons_[NUM_GAME_MENU_BUTTONS]; // all the buttons for the menu
 
-    Color btnColor_;                // color (tint) of each button   
-    Color btnTextColor_;            // color of each text for each button
-    Color btnTextShadowColor_;      // color of text shadows
+    Color  btnColor_;                // color (tint) of each button   
+    Color  btnTextColor_;            // color of each text for each button
+    Color  btnTextShadowColor_;      // color of text shadows
 
-    TexID texIdUp_;                 // default texture for the button                     
-    TexID texIdHover_;              // used when btn is hovered by mouse                                
-    TexID texIdDown_;               // used when btn is pressed
-    TexID texIdMenuBg_;             // background image
-    TexID texIdMouseCursor_;        // mouse cursor texture
-    TexID texIdMenuBackpanel_;      // panel behind the buttons
-
-    uint16 backpanelPosX_;
-    uint16 backpanelPosY_;
-    uint16 backpanelSizeX_;
-    uint16 backpanelSizeY_;
-
-    uint8 btnTextShadowOffsetX_;
-    uint8 btnTextShadowOffsetY_;
+    uint16 btnsFadeInMs_;
+    uint8  btnTextShadowOffsetX_;
+    uint8  btnTextShadowOffsetY_;
+    
+    TexID  texIdUp_;                 // default texture for the button                     
+    TexID  texIdHover_;              // used when btn is hovered by mouse                                
+    TexID  texIdDown_;               // used when btn is pressed
+    TexID  texIdMenuBg_;             // background image
+    TexID  texIdMouseCursor_;        // mouse cursor texture
 };
 
 #endif

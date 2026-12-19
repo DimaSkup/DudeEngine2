@@ -82,8 +82,15 @@ Transform::Transform(
 
 //-----------------------------------------------------
 
-Transform::Transform(Vec2i pos, Vec2i size, int scale) 
-    : Transform::Transform(ToVec2(pos), size, scale)
+Transform::Transform(Vec2i pos, Vec2i size, int scale) : 
+    Transform::Transform(ToVec2(pos), size, scale)
+{
+}
+
+//-----------------------------------------------------
+
+Transform::Transform(Vec2 pos, Vec2 size, int scale) :
+    Transform::Transform(pos, ToVec2i(size), scale)
 {
 }
 

@@ -21,12 +21,13 @@
 #include <wchar.h>
 #include <locale.h>
 
+#define TMP_BUF_LIMIT 512
+
 
 //---------------------------------------------------------
 // a global instance of the text manager (I don't give a fuck)
 //---------------------------------------------------------
 TextMgr g_Text;
-
 
 //*****************************************************************************
 // helpers for characters encoding convertation
@@ -139,22 +140,22 @@ uint8 CharUtf16ToWin1251(const wchar_t src)
 
 //---------------------------------------------------------
 // Desc:  convert UTF-16 string into Windows-1251 string
-// Args:  src    - original string
-//        dst    - output converted string
-//        maxLen - limit for dst
+// Args:  src      - original string
+//        srcLen   - length of the original string
+//        dst      - output converted string
+//        dstLimit - size of dst buffer
 //---------------------------------------------------------
-void Utf16ToWin1251(const wchar_t* src, uint8* dst, size_t maxLen)
+void Utf16ToWin1251(const wchar_t* src, const size_t srcLen, uint8* dst, size_t dstLimit)
 {
     assert(src && src[0] != L'\0');
+    assert(srcLen > 0);
     assert(dst);
-    assert(maxLen > 0 && maxLen > wcslen(src));
+    assert(dstLimit > srcLen);
 
-    const size_t len = wcslen(src);
-
-    for (size_t i = 0; i < len; ++i)
+    for (size_t i = 0; i < srcLen; ++i)
         dst[i] = CharUtf16ToWin1251(src[i]);
 
-    dst[len] = '\0';
+    dst[srcLen] = '\0';
 }
 
 //-----------------------------------------------------
@@ -179,6 +180,7 @@ inline void StrToWide(const char* str, wchar_t* outWStr)
 //---------------------------------------------------------
 TextMgr::TextMgr() :
     pFont_(nullptr),
+    currFont_(NUM_FONT_TYPES),
     x_(0),
     y_(0),
     shadowOffX_(0),
@@ -189,12 +191,12 @@ TextMgr::TextMgr() :
     memset(fonts_, 0, sizeof(fonts_));
     memset(locale_, 0, sizeof(locale_));
 
-    textColor_.rgba = 0;
-    shadowColor_.rgba = 0;
+    textColor_   = COLOR_BLUE;
+    shadowColor_ = COLOR_RED;
 }
 
 //---------------------------------------------------------
-// init a font of a single type (we may have different fonts for different purposes)
+// init a font of type (we may have different fonts for different purposes)
 //---------------------------------------------------------
 void TextMgr::InitFont(
     const eFontType fontType, 
@@ -224,7 +226,8 @@ void TextMgr::Update(const float dt)
 }
 
 //---------------------------------------------------------
-// render some specific text onto the screen (for instance: faded text) 
+// render text onto the screen
+// (we have different text with different types, so we have to render each in a specific way)
 //---------------------------------------------------------
 void TextMgr::Render()
 {
@@ -233,7 +236,6 @@ void TextMgr::Render()
     //
     for (const TextData& data : textsBuf_)
     {
-        // setup text manager for drawing the next text
         SetPos(data.textPX, data.textPY);
         SetTextColor(data.textColor);
 
@@ -241,7 +243,7 @@ void TextMgr::Render()
         PushFlags(data.textFlags);
         currFont_ = data.font;
 
-        DrawText(data.text.c_str());
+        DrawText(data.text.c_str(), data.text.length());
 
         PopFlags(data.textFlags);
     }
@@ -252,7 +254,6 @@ void TextMgr::Render()
     //
     for (const TextShadowedData& data : textsShadowedBuf_)
     {
-        // setup text manager for drawing the next text
         SetPos(data.textPX, data.textPY);
         SetTextColor(data.textColor);
 
@@ -263,22 +264,21 @@ void TextMgr::Render()
         PushFlags(data.textFlags);
         currFont_ = data.font;
 
-        DrawTextShadowed(data.text.c_str());
+        DrawTextShadowed(data.text.c_str(), data.text.length());
 
         PopFlags(data.textFlags);
     }
     textsShadowedBuf_.clear();
     
     //
-    // FADED TEXT
+    // FADED TEXT (fade in/out)
     //
     for (const TextFadedData& data : textsFadedBuf_)
     {
-        // setup text manager for drawing the next text
         SetPos(data.textPX, data.textPY);
         SetTextColor(data.textColor);
 
-        const uint8 alpha = (uint8)(255 * (data.currTime / data.lifeTime));
+        const uint8 alpha = (uint8)(255.0f * (data.currTime / data.lifeTime));
         textColor_.a = alpha;
 
         // apply text modifiers
@@ -292,11 +292,11 @@ void TextMgr::Render()
             shadowColor_.a = alpha;
 
             SetShadowOffset(data.shadowOffX, data.shadowOffY);
-            DrawTextShadowed(data.text.c_str());
+            DrawTextShadowed(data.text.c_str(), data.text.length());
         }
         else
         {
-            DrawText(data.text.c_str());
+            DrawText(data.text.c_str(), data.text.length());
         }
 
         PopFlags(data.textFlags);
@@ -333,7 +333,7 @@ bool TextMgr::SetLocale(const char* locale)
     }
 
     // store the current locale
-    snprintf(locale_, sizeof(4), "%s", locale);
+    snprintf(locale_, sizeof(locale_), "%s", locale);
  
     //
     // read in all the pairs [key => "localized_str"]
@@ -406,7 +406,7 @@ void TextMgr::SetFadeSec(const float sec)
 {
     if (sec < 0.0f)
     {
-        LogErr(LOG, "seconds count can't be negative! (%f)", sec);
+        LogErr(LOG, "seconds must be positive :) (your: %f)", sec);
         return;
     }
 
@@ -465,7 +465,7 @@ void TextMgr::Draw(const char* str)
     // isn't a key
     if (str[0] != '$')
     {
-        wchar_t wstr[1024];
+        wchar_t wstr[TMP_BUF_LIMIT];
         StrToWide(str, wstr);
         Draw(wstr);
     }
@@ -490,7 +490,7 @@ void TextMgr::Draw(const wchar_t* fmt, ...)
     va_list args;
     va_start(args, fmt);
 
-    wchar_t text[256];
+    wchar_t text[TMP_BUF_LIMIT];
     vswprintf(text, ARRAY_SIZE(text), fmt, args);
 
 
@@ -587,9 +587,10 @@ void TextMgr::ModifyTextPosAccordingToFlags(
 //---------------------------------------------------------
 // here we actually draw a text string onth the screen
 //---------------------------------------------------------
-void TextMgr::DrawText(const char* str)
+void TextMgr::DrawText(const char* str, const size_t len)
 {
     assert(str && str[0] != '\0');
+    assert(len > 0);
 
     pFont_ = &fonts_[currFont_];
     assert(pFont_);
@@ -600,8 +601,6 @@ void TextMgr::DrawText(const char* str)
     // top-left position (in pixels) of the char
     int top = y_;                     
     int left = x_;
-
-    const size_t len = strlen(str);
 
     //
     // if we have some specific modificators for the text
@@ -618,37 +617,46 @@ void TextMgr::DrawText(const char* str)
     for (size_t i = 0; i < len; ++i)
     {
         const uint8 charWidth = pFont_->GetCharWidth(str[i]);
-        const Recti   srcRect = pFont_->GetCharTexCoords(str[i]);
-        const Recti   dstRect = { left, left + charWidth, top, top + cellHeight };
+        const Recti       src = pFont_->GetCharTexCoords(str[i]);
+        const Recti       dst = { left, left + charWidth, top, top + cellHeight };
 
         left += charWidth;
 
         // draw a single character
-        g_Render.DrawRect(pFontTex, srcRect, dstRect, textColor_, 0, NULL, 0.0f);
+        g_Render.DrawRect(pFontTex, src, dst, textColor_, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
     }
 }
 
 //---------------------------------------------------------
-// calculate a width in pixels of a text by key
+// Desc:  calculate a width in pixels of a text by key
+// Args:  type - we have different types of font so we have to specify it here
+//        key  - a semantic key to the localized text
+// Ret:   width in pixels of the text
 //---------------------------------------------------------
-int TextMgr::GetTextWidth(const eFontType type, const char* key)
+uint TextMgr::GetTextWidth(const eFontType type, const char* key) const
 {
+    // '$' means that we expect only actual keys (always begins with '$' char)
     assert(key && key[0] == '$');
-    
+
     const auto& it = keyToText_.find(key);
-    const wchar_t* text = it->second.c_str();
+    assert(it != keyToText_.end());
 
-    uint8 convStr[512];
-    Utf16ToWin1251(text, convStr, sizeof(convStr));
-    const char* str = (const char*)convStr;
-
-    Font* pFont = &fonts_[type];
+    const Font* pFont = &fonts_[type];
     assert(pFont);
 
-    const size_t len = strlen(str);
-    int width = 0;
+    const wchar_t* text = it->second.c_str();
+    const size_t textLen = it->second.length();
 
-    for (size_t i = 0; i < len; ++i)
+    uint8 convStr[TMP_BUF_LIMIT];
+    assert(textLen < sizeof(convStr));
+
+    // convert the text from wchar_t to char
+    Utf16ToWin1251(text, textLen, convStr, sizeof(convStr));
+    const char* str = (const char*)convStr;
+ 
+    // sum up a width of each individual char
+    int width = 0;
+    for (size_t i = 0; i < textLen; ++i)
     {
         width += pFont->GetCharWidth(str[i]);
     }
@@ -657,24 +665,38 @@ int TextMgr::GetTextWidth(const eFontType type, const char* key)
 }
 
 //---------------------------------------------------------
+// Args:  type - we have different types of font so we have to specify it here
+//        key  - a semantic key to the localized text
+// Ret:   width and height in pixels of the text
+//---------------------------------------------------------
+Vec2i TextMgr::GetTextSize(const eFontType type, const char* key) const
+{
+    return Vec2i(GetTextWidth(type, key), GetFontHeight(type));
+}
+
+//---------------------------------------------------------
 // helper for drawing input text onto the screen
 //---------------------------------------------------------
-void TextMgr::DrawText(const wchar_t* str)
+void TextMgr::DrawText(const wchar_t* str, const size_t len)
 {
     assert(str && str[0] != L'\0');
+    assert(len > 0);
 
-    uint8 convStr[512];
-    Utf16ToWin1251(str, convStr, sizeof(convStr));
+    // convert from wchar_t to char
+    uint8 convStr[TMP_BUF_LIMIT];
+    assert(len < sizeof(convStr));
+    Utf16ToWin1251(str, len, convStr, sizeof(convStr));
 
-    DrawText((const char*)convStr);
+    DrawText((const char*)convStr, len);
 }
 
 //---------------------------------------------------------
 // helper for drawing input text + shadow onto the screen
 //---------------------------------------------------------
-void TextMgr::DrawTextShadowed(const wchar_t* str)
+void TextMgr::DrawTextShadowed(const wchar_t* str, const size_t len)
 {
     assert(str && str[0] != L'\0');
+    assert(len > 0);
 
     pFont_ = &fonts_[currFont_];
 
@@ -683,10 +705,11 @@ void TextMgr::DrawTextShadowed(const wchar_t* str)
 
     int top = y_;                       // top position (in pixels) of the char
     int left = x_;                      // left position (in pixels) of the char
-    const size_t len = wcslen(str);
 
-    uint8 convStr[512];
-    Utf16ToWin1251(str, convStr, sizeof(convStr));
+    // convert from wchar_t to char
+    uint8 convStr[TMP_BUF_LIMIT];
+    assert(len < sizeof(convStr));
+    Utf16ToWin1251(str, len, convStr, sizeof(convStr));
 
     //
     // if we have some specific modificators for the text

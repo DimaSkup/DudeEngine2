@@ -26,6 +26,9 @@
 #include "file.h"
 #include "vec4.h"
 #include "timer.h"
+#include "entity_mgr.h"
+#include "components/sprite.h"
+#include "math_helpers.h"
 #include <assert.h>
 
 
@@ -50,13 +53,17 @@ struct MenuInitParams
     Vec4ui btnTextShadowColor;
     Vec2i  btnTextShadowOffset;
 
-    TexID btnUp;
-    TexID btnHover;
-    TexID btnDown;
+    TexID texIdBtnUp;
+    TexID texIdBtnHover;
+    TexID texIdBtnDown;
 
-    TexID mouseCursor;
-    TexID menuBg;
-    TexID menuBackpanel;
+    TexID texIdMouseCursor;
+    TexID texIdMenuBg;
+    TexID texIdMenuBackpanel;
+
+    int   backpanelNumFrames;
+    int   backpanelFadeInMs;
+    int   btnsFadeInMs;
 };
 
 //---------------------------------------------------------
@@ -72,37 +79,82 @@ inline uint32 ToU32Color(const Vec4ui& c)
 void ReadInitParams(const char* filepath, MenuInitParams* pOutParams);
 
 //---------------------------------------------------------
+// default constructor
+//---------------------------------------------------------
+GameStateMenu::GameStateMenu() :
+    pBackpanelEntt_(nullptr),
+    btnColor_(COLOR_RED),
+    btnTextColor_(COLOR_YELLOW),
+    btnTextShadowColor_(COLOR_BLACK),
+    btnsFadeInMs_(-1),
+    texIdUp_(INVALID_TEX_ID),
+    texIdHover_(INVALID_TEX_ID),
+    texIdDown_(INVALID_TEX_ID),
+    texIdMenuBg_(INVALID_TEX_ID),
+    texIdMouseCursor_(INVALID_TEX_ID),
+    btnTextShadowOffsetX_(-1),
+    btnTextShadowOffsetY_(-1)
+{
+    memset(buttons_, 0, sizeof(buttons_));
+}
+
+//---------------------------------------------------------
 // do some initialization stuff for this specific game state
 //---------------------------------------------------------
 void GameStateMenu::Init()
 {
-    sizeof(Button);
-
     MenuInitParams initParams;
     ReadInitParams("init_menu.cfg", &initParams);
 
-    // cache some data
-    texIdUp_            = initParams.btnUp;
-    texIdHover_         = initParams.btnHover;
-    texIdDown_          = initParams.btnDown;
-    texIdMouseCursor_   = initParams.mouseCursor;
-    texIdMenuBg_        = initParams.menuBg;
-    texIdMenuBackpanel_ = initParams.menuBackpanel;
+    // mul by 0.01f to prevent division by 100.0f each time when calc percentage of the screen
+    const Vec2 wndSz = { g_GameData.wndSize.w*0.01f, g_GameData.wndSize.h*0.01f };
 
+    // cache some data
     btnColor_.rgba           = ToU32Color(initParams.btnColor);
     btnTextColor_.rgba       = ToU32Color(initParams.btnTextColor);
     btnTextShadowColor_.rgba = ToU32Color(initParams.btnTextShadowColor);
+    
+    btnsFadeInMs_            = initParams.btnsFadeInMs;
+    btnTextShadowOffsetX_    = initParams.btnTextShadowOffset.x;
+    btnTextShadowOffsetY_    = initParams.btnTextShadowOffset.y;
 
-    btnTextShadowOffsetX_ = initParams.btnTextShadowOffset.x;
-    btnTextShadowOffsetY_ = initParams.btnTextShadowOffset.y;
+    texIdUp_                 = initParams.texIdBtnUp;
+    texIdHover_              = initParams.texIdBtnHover;
+    texIdDown_               = initParams.texIdBtnDown;
+    texIdMouseCursor_        = initParams.texIdMouseCursor;
+    texIdMenuBg_             = initParams.texIdMenuBg;
 
+    
+    //--------------------------------------
+    // create animated backpanel (the panel behind buttons)
+    //--------------------------------------
+    const int animFrameTimeMs = (int)(initParams.backpanelFadeInMs / (float)initParams.backpanelNumFrames);
 
-    //
+    const AnimID animId = g_AssetMgr.AddAnim("game_menu_backpanel",
+                                             initParams.texIdMenuBackpanel,
+                                             animFrameTimeMs,
+                                             initParams.backpanelNumFrames,
+                                             !LOOPED_ANIM);
+    
+    const Animation& backpanelAnim = g_AssetMgr.GetAnim(animId);
+
+    const Vec2 backpanelPos = Vec2Mul(wndSz, initParams.backpanelPosRatio);
+    const Vec2 backpanelSz  = Vec2Mul(wndSz, initParams.backpanelSizeRatio);
+    
+    pBackpanelEntt_ = g_EnttMgr.AddEntt("game_menu_backpanel", LAYER_UI);
+                  pBackpanelEntt_->AddComponent<Transform>(backpanelPos, backpanelSz, NO_SCALE);
+    Sprite& spr = pBackpanelEntt_->AddComponent<Sprite>(backpanelAnim, FIXED_ON_SCREEN);
+
+    // setup a size of a single frame
+    const Vec2i texSz = g_AssetMgr.GetTexSize(initParams.texIdMenuBackpanel);
+    spr.SetSrcRectSize({ texSz.w / initParams.backpanelNumFrames, texSz.h });
+
+    //--------------------------------------
     // initialize all the buttons in the menu
-    //
-    Texture* texBtnUp    = g_AssetMgr.GetTex(initParams.btnUp);
-    Texture* texBtnHover = g_AssetMgr.GetTex(initParams.btnHover);
-    Texture* texBtnDown  = g_AssetMgr.GetTex(initParams.btnDown);
+    //--------------------------------------
+    Texture* texBtnUp    = g_AssetMgr.GetTex(initParams.texIdBtnUp);
+    Texture* texBtnHover = g_AssetMgr.GetTex(initParams.texIdBtnHover);
+    Texture* texBtnDown  = g_AssetMgr.GetTex(initParams.texIdBtnDown);
     Texture* tex         = texBtnUp;
 
     // all kinds of buttons textures MUST have the same size
@@ -110,21 +162,14 @@ void GameStateMenu::Init()
     assert((texBtnUp->w == texBtnDown->w)  && (texBtnUp->h == texBtnDown->h));
 
     // calc buttons params: position, size, offset
-    const Vec2 wndSz = ToVec2(g_GameData.wndSize);
+    const int btnPosX    = (int)(initParams.btnPosRatio.x * wndSz.w);
+    const int btnPosY    = (int)(initParams.btnPosRatio.y * wndSz.h);
     
-    const int btnPosX    = (int)(initParams.btnPosRatio.x * wndSz.w * 0.01f);
-    const int btnPosY    = (int)(initParams.btnPosRatio.y * wndSz.h * 0.01f);
-    
-    const int btnSizeX   = (int)(initParams.btnSizeRatio.x * wndSz.w * 0.01f);
-    const int btnSizeY   = (int)(initParams.btnSizeRatio.y * wndSz.h * 0.01f);
+    const int btnSizeX   = (int)(initParams.btnSizeRatio.x * wndSz.w);
+    const int btnSizeY   = (int)(initParams.btnSizeRatio.y * wndSz.h);
 
-    const int btnOffsetX = (int)(initParams.btnOffsetRatio.x * wndSz.w * 0.01f);
-    const int btnOffsetY = (int)(initParams.btnOffsetRatio.y * wndSz.h * 0.01f);
-
-    backpanelPosX_  = (int)(initParams.backpanelPosRatio.x  * wndSz.w * 0.01f);
-    backpanelPosY_  = (int)(initParams.backpanelPosRatio.y  * wndSz.h * 0.01f);
-    backpanelSizeX_ = (int)(initParams.backpanelSizeRatio.x * wndSz.w * 0.01f);
-    backpanelSizeY_ = (int)(initParams.backpanelSizeRatio.y * wndSz.h * 0.01f);
+    const int btnOffsetX = (int)(initParams.btnOffsetRatio.x * wndSz.w);
+    const int btnOffsetY = (int)(initParams.btnOffsetRatio.y * wndSz.h);
 
     const Recti srcRect = { 0, tex->w, 0, tex->h };         // portion of the button's texture to use
     Recti       dstRect = { btnPosX, btnPosX + btnSizeX,
@@ -139,7 +184,7 @@ void GameStateMenu::Init()
               srcRect, dstRect, 
               g_EventMgr.GetEventIdByName("MENU_BTN_HOVERED"),          // onHover
               NO_EVENT,                                                 // onClick
-              g_EventMgr.GetEventIdByName("SWITCH_GAME_STATE"));    // onRelease
+              g_EventMgr.GetEventIdByName("SWITCH_GAME_STATE"));        // onRelease
 
     btn = &buttons_[MENU_BTN_CONTINUE];
     btn->onReleaseData.ix = MODE_GAME;
@@ -282,6 +327,10 @@ void GameStateMenu::Update(const float dt)
     {
         UpdateButton(buttons_[i]);
     }
+
+    // update animation
+    Sprite* pSpr = pBackpanelEntt_->GetComponent<Sprite>();
+    pSpr->Update(dt);
 }
 
 //---------------------------------------------------------
@@ -312,107 +361,26 @@ void GameStateMenu::Render()
                       NO_ROTATION);
 
     //-----------------------
-    // draw backpanel (behind buttons)
+    // draw a backpanel (behind buttons)
     //-----------------------
-    pTex = g_AssetMgr.GetTex(texIdMenuBackpanel_);
-    srcRect = { 0, pTex->w, 0, pTex->h };
-
-    static int px = 0;
-    int w = 144;
-    
-    // 1440, 1584
-    srcRect = { px, px+w, 0, pTex->h };   // 1 frame: 144x208 (ratio: 0.692)
-    dstRect = { backpanelPosX_, backpanelPosX_ + backpanelSizeX_,       // x0 x1
-                backpanelPosY_, backpanelPosY_ + backpanelSizeY_ };     // y0 y1
-
-    // offset each 256ms
-
-    const float frameTime = 700.0f / 11.0f * 0.001f;
-    static float t = 0;
-
-    const int gameTimeMs = (int)(Sys_GameTime() * 1000.0f);
-    if ((px < 1440) && (t > frameTime))
-    {
-        t = 0;
-        px += w;
-    }
-    t += Sys_DeltaTime();
-
-    bool bCanDrawBtns = false;
-    if (px >= 1440)
-    {
-        bCanDrawBtns = true;
-    }
-
+    const Sprite* pSpr = pBackpanelEntt_->GetComponent<Sprite>();
+    pTex = g_AssetMgr.GetTex(pSpr->GetTexId());
 
     g_Render.DrawRect(pTex,
-        srcRect,
-        dstRect,
+        pSpr->GetSrcRect(),
+        pSpr->GetDstRect(),
         COLOR_WHITE,
         NO_FLIP,
         NO_ROTATION_CENTER,
         NO_ROTATION);
 
-    if (!bCanDrawBtns)
-        return;
-
-    constexpr float btnFadeInTimeMs = 500.0f;
-    constexpr float btnFadeInTime = btnFadeInTimeMs * 0.001f;
-    constexpr float alphaDx = 255.0f / btnFadeInTimeMs * 1000.0f;
-
-    float fAlpha = alphaDx * t;
-
-    printf("alpha = %f\n", fAlpha);
-
-    uint alpha = (uint)fAlpha;
-
-    if (alpha > 255)
-        alpha = 255;
-
     //-----------------------
     // draw buttons
     //-----------------------
-    Color textColor = btnTextColor_;
-    textColor.a = alpha;
 
-    g_Text.SetFontType(FONT_TYPE_GAME);
-    g_Text.SetTextColor(textColor);
-    g_Text.SetShadowColor(btnTextShadowColor_);
-    g_Text.SetShadowOffset(btnTextShadowOffsetX_, btnTextShadowOffsetY_);
-    g_Text.PushFlags(TEXT_SHADOWED);
-
-    TexID currTexId = 0;
-
-    for (int i = 0; i < NUM_GAME_MENU_BUTTONS; ++i)
-    {
-        const Button& btn = buttons_[i];
-        const TexID texId = GetBtnCurrTexture(btn);
-
-        const Recti src = { btn.srcX0, btn.srcX1, btn.srcY0, btn.srcY1 };
-        const Recti dst = { btn.dstX0, btn.dstX1, btn.dstY0, btn.dstY1 };
-
-        // get a texture if need (prevent searching of a texture for each btn)
-        if (currTexId != texId)
-        {
-            pTex = g_AssetMgr.GetTex(texId);
-            currTexId = texId;
-        }
-
-        g_Render.DrawRect(pTex,
-                          src, dst,
-                          //btnColor_, 
-            Color{ RGBATOU32(255, 255, 255, alpha) },
-                          NO_FLIP, 
-                          NO_ROTATION_CENTER, 
-                          NO_ROTATION);
-        
-        g_Text.SetPos(btn.textPosX, btn.textPosY);
-        g_Text.Draw(btn.key);       // push text for rendering
-    }
-
-    // actually draw a text onto the screen
-    g_Text.Render();
-    g_Text.FlushFlags();
+    // can render buttons only after backpanel completely appears
+    if (pSpr->IsAnimPlayedOnce())
+        DrawButtons();
 
     //-----------------------
     // render in-game mouse cursor
@@ -433,7 +401,7 @@ void GameStateMenu::Render()
 
 //---------------------------------------------------------
 // Desc:  register a button for the game menu
-// Args:  onHover, onClick, onRelease - pass NO_EVENT if you don't want 
+// Args:  onHover, onClick, onRelease - pass 'NO_EVENT' if you don't want 
 //                                      any reaction to specific action with btn
 //---------------------------------------------------------
 void GameStateMenu::RegButton(
@@ -449,19 +417,21 @@ void GameStateMenu::RegButton(
     assert(key && key[0] != '\0');
 
     Button* btn = &buttons_[type];
+    memset(btn, 0, sizeof(Button));
+
+    // store a semantic key to localized string
     snprintf(btn->key, sizeof(btn->key), "%s", key);
 
-    const int btnWidth = dstRect.x1 - dstRect.x0;
-    const int btnMidX = btnWidth >> 1;
+    //
+    // center the text in a button
+    //
+    const Vec2i btnSz      = { dstRect.x1-dstRect.x0, dstRect.y1-dstRect.y0 };
+    const Vec2i textSz     = g_Text.GetTextSize(FONT_TYPE_GAME, key);
+    const Vec2i textOffset = { (btnSz.x-textSz.x)>>1, (btnSz.y-textSz.y)>>1 };
 
-    const int textWidth = g_Text.GetTextWidth(FONT_TYPE_GAME, key);
-    const int textMidX = textWidth >> 1;
-
-
-
-    const int textOffsetX = btnMidX - textMidX;
-    const int textOffsetY = 20;
-
+    //
+    // setup the button
+    //
     btn->srcX0     = srcRect.x0;
     btn->srcX1     = srcRect.x1;
     btn->srcY0     = srcRect.y0;
@@ -473,16 +443,12 @@ void GameStateMenu::RegButton(
     btn->dstY1     = dstRect.y1;
 
     btn->state     = BTN_STATE_DEFAULT;
-    btn->textPosX  = dstRect.x0 + textOffsetX;
-    btn->textPosY  = dstRect.y0 + textOffsetY;
+    btn->textPosX  = dstRect.x0 + textOffset.x;
+    btn->textPosY  = dstRect.y0 + textOffset.y - 3;
                    
     btn->onHover   = onHover;
     btn->onClick   = onClick;
     btn->onRelease = onRelease;
-
-    memset(&btn->onHoverData,   0, sizeof(btn->onHoverData));
-    memset(&btn->onClickData,   0, sizeof(btn->onClickData));
-    memset(&btn->onReleaseData, 0, sizeof(btn->onReleaseData));
 }
 
 //---------------------------------------------------------
@@ -492,7 +458,7 @@ void GameStateMenu::UpdateButton(Button& btn)
 {
     const Mouse& m = GetMouseState();
     const Vec2i mousePos = { m.px, m.py };
-    const Vec2i textOffsetWhenPressBtn = { 0, 5 };
+    const Vec2i textOffsetWhenPressBtn = { 0, 0 };
 
     switch (btn.state)
     {
@@ -607,6 +573,7 @@ void ReadInitParams(const char* filepath, MenuInitParams* pParams)
     if (!fp)
         LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
 
+    memset(pParams, 0, sizeof(*pParams));
 
     FileReadFloat2(fp, "btn_pos_ratio",          &pParams->btnPosRatio.x);
     FileReadFloat2(fp, "btn_size_ratio",         &pParams->btnSizeRatio.x);
@@ -619,31 +586,96 @@ void ReadInitParams(const char* filepath, MenuInitParams* pParams)
 
 
     FileReadStr(fp, "tex_btn_up", value);
-    pParams->btnUp = g_AssetMgr.GetTexId(value);
-    assert(pParams->btnUp);
+    pParams->texIdBtnUp = g_AssetMgr.GetTexId(value);
+    assert(pParams->texIdBtnUp != INVALID_TEX_ID);
 
     FileReadStr(fp, "tex_btn_down", value);
-    pParams->btnDown = g_AssetMgr.GetTexId(value);
-    assert(pParams->btnDown);
+    pParams->texIdBtnDown = g_AssetMgr.GetTexId(value);
+    assert(pParams->texIdBtnDown != INVALID_TEX_ID);
 
     FileReadStr(fp, "tex_btn_hover", value);
-    pParams->btnHover = g_AssetMgr.GetTexId(value);
-    assert(pParams->btnHover);
+    pParams->texIdBtnHover = g_AssetMgr.GetTexId(value);
+    assert(pParams->texIdBtnHover != INVALID_TEX_ID);
 
     FileReadStr(fp, "tex_backpanel", value);
-    pParams->menuBackpanel = g_AssetMgr.GetTexId(value);
-    assert(pParams->menuBackpanel);
+    pParams->texIdMenuBackpanel = g_AssetMgr.GetTexId(value);
+    assert(pParams->texIdMenuBackpanel != INVALID_TEX_ID);
 
     FileReadStr(fp, "tex_mouse_cursor", value);
-    pParams->mouseCursor = g_AssetMgr.GetTexId(value);
-    assert(pParams->mouseCursor);
+    pParams->texIdMouseCursor = g_AssetMgr.GetTexId(value);
+    assert(pParams->texIdMouseCursor != INVALID_TEX_ID);
     
     FileReadStr(fp, "tex_bg", value);
-    pParams->menuBg = g_AssetMgr.GetTexId(value);
-    assert(pParams->menuBg);
+    pParams->texIdMenuBg = g_AssetMgr.GetTexId(value);
+    assert(pParams->texIdMenuBg != INVALID_TEX_ID);
 
-    FileReadFloat2(fp, "backpanel_pos_ratio", &pParams->backpanelPosRatio.x);
+    FileReadFloat2(fp, "backpanel_pos_ratio",  &pParams->backpanelPosRatio.x);
     FileReadFloat2(fp, "backpanel_size_ratio", &pParams->backpanelSizeRatio.x);
 
+    FileReadInt   (fp, "backpanel_num_frames", &pParams->backpanelNumFrames);
+    FileReadInt   (fp, "backpanel_fade_in_ms", &pParams->backpanelFadeInMs);
+    FileReadInt   (fp, "btns_fade_in_ms",      &pParams->btnsFadeInMs);
+
+    assert(pParams->backpanelNumFrames > 0);
+    assert(pParams->backpanelFadeInMs >= 1);
+    assert(pParams->btnsFadeInMs >= 1);
+
     fclose(fp);
+}
+
+//---------------------------------------------------------
+// draw buttons in the game main menu
+//---------------------------------------------------------
+void GameStateMenu::DrawButtons()
+{
+    static float t = 0;
+    t += Sys_DeltaTime();
+
+    // setup alpha channel so buttons fade in
+    const float alphaDx = 255.0f * 1000.0f / btnsFadeInMs_;
+    const uint alpha = Clamp((uint)(alphaDx * t), 0U, 255U);
+
+    Color btnColor = btnColor_;
+    btnColor.a = alpha;
+    
+    Color textColor = btnTextColor_;
+    textColor.a = alpha;
+
+    g_Text.SetFontType(FONT_TYPE_GAME);
+    g_Text.SetTextColor(textColor);
+    g_Text.SetShadowColor(btnTextShadowColor_);
+    g_Text.SetShadowOffset(btnTextShadowOffsetX_, btnTextShadowOffsetY_);
+    g_Text.PushFlags(TEXT_SHADOWED);
+
+    Texture* pTex = nullptr;
+    TexID currTexId = 0;
+
+    for (int i = 0; i < NUM_GAME_MENU_BUTTONS; ++i)
+    {
+        const Button& btn = buttons_[i];
+
+        // not registered button
+        if (btn.key[0] == '\0')
+            continue;
+
+        const TexID texId = GetBtnCurrTexture(btn);
+        const Recti src = { btn.srcX0, btn.srcX1, btn.srcY0, btn.srcY1 };
+        const Recti dst = { btn.dstX0, btn.dstX1, btn.dstY0, btn.dstY1 };
+
+        // get a texture if need (prevent searching of a texture for each btn)
+        if (currTexId != texId)
+        {
+            pTex = g_AssetMgr.GetTex(texId);
+            currTexId = texId;
+        }
+
+        g_Render.DrawRect(pTex, src, dst, btnColor, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
+        
+        g_Text.SetPos(btn.textPosX, btn.textPosY);
+        g_Text.Draw(btn.key);       // push text for rendering
+    }
+
+    // actually draw a text onto the screen
+    g_Text.Render();
+    g_Text.FlushFlags();
 }

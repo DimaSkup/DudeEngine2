@@ -26,6 +26,9 @@
 struct Texture;
 class Sound;
 
+// make code easier to read...
+#define LOOPED_ANIM     true         // looped animation
+
 //---------------------------------------------------------
 // class name:  AssetMgr
 //---------------------------------------------------------
@@ -88,11 +91,11 @@ public:
     void             LoadAnimations(const char* filepath);
     void             SaveAnimations(const char* filepath);
 
-    void             AddAnim(const char* name, 
-                                  const TexID texId,
-                                  const uint16 speed,
-                                  const uint8 numFrames,
-                                  const bool bLooped);
+    AnimID           AddAnim(const char* name, 
+                             const TexID texId,
+                             const uint16 speed,
+                             const uint8 numFrames,
+                             const bool bLooped);
 
     const char*      GetAnimName(const AnimID id) const;
     const Animation& GetAnim(const AnimID id) const;

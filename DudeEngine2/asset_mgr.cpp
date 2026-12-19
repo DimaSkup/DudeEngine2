@@ -84,7 +84,7 @@ bool AssetMgr::Init()
     assert(invalidTexSz.w == MAP_TILE_SIZE && invalidTexSz.h == MAP_TILE_SIZE);
 
 
-    LoadSound("dummy", "assets/sounds/dummy.wav");
+    LoadSound("dummy_sfx", "assets/sounds/dummy.wav");
     LoadWeapons("assets/common/weapons.cfg");
 
     LoadCommonAssets();
@@ -198,14 +198,6 @@ void AssetMgr::LoadTextures(const char* filePath, const eAssetAttr attrMask)
             break;
     }
     
-    // check if we read valid file
-    if (strcmp(buf, "textures {\n") != 0)
-    {
-        fclose(fp);
-        LogErr(LOG, "you opened not a textures file: %s", filePath);
-        return;
-    }
-
     // read in textures declarations: [tex_name => tex_path]
     while (fgets(buf, sizeof(buf), fp))
     {
@@ -213,11 +205,8 @@ void AssetMgr::LoadTextures(const char* filePath, const eAssetAttr attrMask)
         if (buf[0] == '}')
             continue;
         
-        if (sscanf(buf, "\t%s %s", texName, texPath) != 2)
-        {
-            LogErr(LOG, "can't parse a texture decl str: %s", buf);
-            continue;
-        }
+        count = sscanf(buf, "\t%s %s", texName, texPath);
+        assert(count == 2);
 
         LoadTexture(texName, texPath);
         texAttrs_.back() |= attrMask;
@@ -331,7 +320,7 @@ void AssetMgr::SaveSoundsHelper(const char* filepath, const eAssetAttr attrMask)
 
     fputc('}', fp);
 
-    DumpSounds();
+    //DumpSounds();
 
     fclose(fp);
 }
@@ -450,8 +439,8 @@ Texture* AssetMgr::LoadTexture(const char* filepath)
     {
         const char* errMsgs[9] = {
             { "success (no error)" },                       // UPNG_EOK
-            { "memory allocation failed" },                 // UPNG_ENOMEM
-            { "resource not found (file missing)" },        // UPNG_ENOTFOUND
+            { "mem alloc" },                                // UPNG_ENOMEM
+            { "file missing" },                             // UPNG_ENOTFOUND
             { "image data does not have a PNG header" },    // UPNG_ENOTPNG
             { "image data is not a valid PNG image" },      // UPNG_EMALFORMED
             { "critical PNG chunk type is not supported" }, // UPNG_EUNSUPPORTED
@@ -460,7 +449,7 @@ Texture* AssetMgr::LoadTexture(const char* filepath)
             { "invalid parameter to method call" }          // UPNG_EPARAM
         };
       
-        LogErr(LOG, "png texture error \n\t"
+        LogErr(LOG, "png texture err \n\t"
                     "err_code: %d \n\t"
                     "err_msg: %s\n\t"
                     "file: %s", 
@@ -682,7 +671,7 @@ Animation AssetMgr::InitAnim(TexID texId, uint16 speed, uint8 numFrames, bool bL
 //---------------------------------------------------------
 // register a new animation which can be accessed by a name
 //---------------------------------------------------------
-void AssetMgr::AddAnim(
+AnimID AssetMgr::AddAnim(
     const char* name,
     const TexID texId,
     const uint16 speed,
@@ -692,21 +681,22 @@ void AssetMgr::AddAnim(
     if (!name || name[0] == '\0')
     {
         LogErr(LOG, ERR_EMPTY_NAME);
-        return;
+        return INVALID_ANIM_ID;
     }
 
     if (HasAnimByName(name))
     {
-        LogErr(LOG, "there is already an anim by name: %s", name);
-        return;
+        LogErr(LOG, "already has anim by name: %s", name);
+        return INVALID_ANIM_ID;
     }
 
     // id
-    animIds_.push_back(s_LastAnimId);
+    const AnimID id = s_LastAnimId++;
+    animIds_.push_back(id);
 
     // animation params
     const bool bPlayedOnce = false;
-    animations_.push_back(Animation{ s_LastAnimId, texId, speed, numFrames, bLooped, bPlayedOnce });
+    animations_.push_back(Animation{ id, texId, speed, numFrames, bLooped, bPlayedOnce });
 
     // name
     const size_t len = strlen(name);
@@ -714,7 +704,7 @@ void AssetMgr::AddAnim(
     strcpy(animName, name);
     animNames_.push_back(animName);
 
-    s_LastAnimId++;
+    return id;
 }
 
 //---------------------------------------------------------
@@ -1152,8 +1142,8 @@ bool AssetMgr::LoadWeapons(const char* filepath)
         weapons_[id].id           = id;
 
         weapons_[id].cooldownSec  = FileReadFloat(fp, "cooldown_sec:");
-        weapons_[id].attackRadius = FileReadInt(fp, "attack_radius:");
-        weapons_[id].damage       = FileReadInt(fp, "damage:");
+        weapons_[id].attackRadius = FileReadInt  (fp, "attack_radius:");
+        weapons_[id].damage       = FileReadInt  (fp, "damage:");
 
         numWeapons_++;
 

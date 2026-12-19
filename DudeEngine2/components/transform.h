@@ -19,6 +19,10 @@
 #include "../rect.h"
 #include "component.h"
 
+
+// to make code easier to read...
+static const int NO_SCALE = 1;
+
 //---------------------------------------------------------
 // a TRANSFORM component for Entity-Component
 //---------------------------------------------------------
@@ -27,6 +31,7 @@ class Transform : public Component
 public:
     Transform(const Transform* t);
     Transform(float px, float py, int w, int h, int scale);
+    Transform(Vec2 pos, Vec2 size, int scale);
     Transform(Vec2 pos, Vec2i size, int scale);
     Transform(Vec2i pos, Vec2i size, int scale);
 

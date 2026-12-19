@@ -164,7 +164,11 @@ void LuaCall(const char* func)
 
     // 3. call the function
     if (lua_pcall(g_pLuaState, 0, 0, 0) != LUA_OK)  // do the call
-        LuaErr("err calling Lua func '%s': %s", func, lua_tostring(g_pLuaState, -1));
+    {
+        LogErr(LOG, "err calling Lua func '%s': %s", func, lua_tostring(g_pLuaState, -1));
+    }
+    
+    //LuaErr("err calling Lua func '%s': %s", func, lua_tostring(g_pLuaState, -1));
 }
 
 //---------------------------------------------------------
@@ -225,7 +229,10 @@ endargs:
     nres = (int)strlen(sig);
 
     if (lua_pcall(L, narg, nres, 0) != LUA_OK)  // do the call
-        LuaErr("err calling Lua func '%s': %s", func, lua_tostring(L, -1));
+    {
+        LogErr(LOG, "err calling Lua func '%s': %s", func, lua_tostring(L, -1));
+        //LuaErr("err calling Lua func '%s': %s", func, lua_tostring(L, -1));
+    }
 
     // 4. get results
     nres = -nres;       // stack index of first result

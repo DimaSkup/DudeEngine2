@@ -23,6 +23,9 @@
 #include <map>
 
 
+// make code easier to read...
+#define FIXED_ON_SCREEN true
+
 //---------------------------------------------------------
 // direction for animation
 //---------------------------------------------------------
@@ -153,6 +156,7 @@ public:
     bool                 IsAnimated()           const { return bAnimated_; }
     bool                 IsFixedOnScreen()      const { return bFixedOnScreen_; }
     bool                 IsShow()               const { return bShow_; }
+    bool                 IsAnimPlayedOnce()     const { return pCurrAnimation_->bPlayedOnce; }
 
     eRendererFlip        GetFlipMode()          const { return spriteFlip_; }
     Vec2i                GetRotationCenter()    const { return rotationCenter_; }

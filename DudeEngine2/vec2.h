@@ -161,6 +161,11 @@ inline Vec2i Vec2iClamp(const Vec2i& v, const Vec2i& lo, const Vec2i& hi)
              (v.y < lo.y) ? lo.y : ((v.y > hi.y) ? hi.y : v.y) };
 }
 
+inline Vec2 Vec2Mul(const Vec2& v1, const Vec2& v2)
+{
+    return { v1.x * v2.x, v1.y * v2.y };
+}
+
 inline Vec2 Vec2Mul(const Vec2& v, const float s)
 {
     return { v.x * s, v.y * s };

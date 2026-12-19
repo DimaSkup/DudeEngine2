@@ -327,6 +327,8 @@ void Game::Update()
     Sys_TimerUpdate();
 
     float dt = Sys_DeltaTime();
+    gameStateMgr_.GetCurrState()->Update(dt);
+
     if (IsPaused())
         dt = 0.0f;
 
@@ -386,7 +388,7 @@ void Game::Update()
     g_GameStat.updTimeMsEvents = Sys_Milliseconds(beg, Sys_TimePoint());
 
 
-    gameStateMgr_.GetCurrState()->Update(dt);
+    
 
    
     g_Text.Update(dt);

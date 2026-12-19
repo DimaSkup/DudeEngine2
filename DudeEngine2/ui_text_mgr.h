@@ -109,9 +109,9 @@ public:
     bool SetLocale      (const char* locale);
 
     int  GetFontHeight  (const eFontType type) const;
-    int  GetCharWidth   (const eFontType type, const char ch);
-
-    int  GetTextWidth(const eFontType type, const char* key);
+    int  GetCharWidth   (const eFontType type, const char ch) const;
+    uint GetTextWidth   (const eFontType type, const char* key) const;
+    Vec2i GetTextSize   (const eFontType type, const char* key) const;
 
     void Update         (const float dt);
     void Render         ();
@@ -140,9 +140,9 @@ public:
  
 private:
     
-    void DrawText        (const char* str);
-    void DrawText        (const wchar_t* str);
-    void DrawTextShadowed(const wchar_t* str);
+    void DrawText        (const char* str, const size_t len);
+    void DrawText        (const wchar_t* str, const size_t len);
+    void DrawTextShadowed(const wchar_t* str, const size_t len);
 
     void ModifyTextPosAccordingToFlags(const uint8* text,
                                        const size_t textLen,
@@ -199,7 +199,7 @@ inline int TextMgr::GetFontHeight(const eFontType type) const
 //---------------------------------------------------------
 // get width of input char related to the font type
 //---------------------------------------------------------
-inline int TextMgr::GetCharWidth(const eFontType type, const char ch)
+inline int TextMgr::GetCharWidth(const eFontType type, const char ch) const
 {
     assert(type >= 0 && type < NUM_FONT_TYPES);
     return fonts_[type].GetCharWidth(ch);
