@@ -122,8 +122,6 @@ public:
 
     void             SetAnimFrame(const uint frameIdx);
     void             SetColor(uint8 r, uint8 g, uint8 b, uint8 a);
-    void             SetSrcRectSize(const Vec2i sz);
-
 
     const char*      GetAnimDirName (eAnimDir dir)   const;
     const char*      GetAnimTypeName(eAnimType type) const;
@@ -131,7 +129,9 @@ public:
     static eAnimType GetAnimType(const char* typeName);
 
     void             SetZIndex(int zIndex);
+
     void             SetSrcRectPos(const Vec2i p);
+    void             SetSrcRectSize(const Vec2i sz);
 
     //-----------------------------------------------------
     // inline setters

@@ -37,11 +37,13 @@ cvector<Recti>       boxColliders;
 
 VisibleEntts g_VisibleEntts[NUM_LAYERS];
 
+
 //---------------------------------------------------------
 // private helpers
 //---------------------------------------------------------
 void GatherVisibleColliders();
 void GatherVisibleTriggers();
+void GatherVisibleEnemies();
 
 //---------------------------------------------------------
 // - cache all the currenly visible entities;
@@ -95,6 +97,10 @@ void FrustumCull()
             }
         }
     }
+
+    GatherVisibleColliders();
+    GatherVisibleTriggers();
+    GatherVisibleEnemies();
 }
 
 //---------------------------------------------------------

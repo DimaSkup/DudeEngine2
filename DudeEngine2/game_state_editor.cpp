@@ -83,8 +83,9 @@ void GameStateEditor::OnEnter()
     g_Render.ShowSysCursor(true);
     g_EnttMgr.SetShowLayer(LAYER_UI, true);
 
-    SetCameraSize(g_Render.GetWndSize());
     g_GameData.wndSize = g_Render.GetWndSize();
+    SetCameraSize(g_GameData.wndSize);          // camera's size is the same as window
+    g_GameData.bGamePaused = true;
 }
 
 //---------------------------------------------------------
@@ -748,7 +749,9 @@ void GameStateEditor::HandleKeyboardInput(const int keyCode, const bool bRepeat)
         //SaveLevel();
     } 
 
-    // Ctrl + D: duplicate the active (selected) entity
+    // Ctrl + D: duplicate the active (selected) entities;
+    //           all the prev entities are deselected;
+    //           all the new entities are selected now;
     else if (IsKeyPressed(KEY_LCTRL) && (keyCode == KEY_D && !bRepeat))
     {
         if (!pUiEditor_->IsAnyEnttSelected())
@@ -781,9 +784,9 @@ void GameStateEditor::HandleKeyboardInput(const int keyCode, const bool bRepeat)
         pUiEditor_->SetPivot(newSelectedEntts[pivotIdx]);
     }
 
+    // (G - grab) selected entities will stick to the mouse so we can move them
     else if (keyCode == KEY_G && !bRepeat)
     {
-        // if any entity is selected, then we will move it with mouse
         if (pUiEditor_->IsAnyEnttSelected())
             g_GameData.bStickEnttToMouse = true;
     }
@@ -798,7 +801,7 @@ void GameStateEditor::HandleKeyboardInput(const int keyCode, const bool bRepeat)
 
             if (hiddenEntts_[MAX_NUM_HIDDEN_ENTTS - 1] != 0)
             {
-                LogErr(LOG, "can't hide on more entity (limit: %d)", MAX_NUM_HIDDEN_ENTTS);
+                LogErr(LOG, "can't hide one more entity (limit: %d)", MAX_NUM_HIDDEN_ENTTS);
                 return;
             }
 
@@ -850,10 +853,15 @@ void GameStateEditor::HandleKeyboardInput(const int keyCode, const bool bRepeat)
         }
     }
 
+    // switch back to the gameplay
     else if (keyCode == KEY_F1 && !bRepeat)
     {
-        g_EventMgr.PostEvent("TOGGLE_GAME_STATE_RUN", NO_DELAY, NO_ADDITIONAL_DATA);
+        EventData data;
+        data.ix = MODE_GAME;
+        g_EventMgr.PostEvent("SWITCH_GAME_STATE", NO_DELAY, &data);
     }
+
+    // toggle free fly mode
     else if (keyCode == KEY_F2 && !bRepeat)
     {
         pUiEditor_->ToggleCameraNoClip();

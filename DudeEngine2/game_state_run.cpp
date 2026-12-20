@@ -19,6 +19,7 @@
 #include "asset_mgr.h"
 #include "entity_mgr.h"
 #include "ui_text_mgr.h"        // for text drawing
+#include "ui_game.h"
 #include "lua_stuff.h"          // for LUA scripting
 #include "log.h"
 #include "r_main.h"             // rendering backend
@@ -42,15 +43,19 @@
 //---------------------------------------------------------
 // private helpers forward declaration
 //---------------------------------------------------------
+void UpdatePlayer();
 void UpdatePlayerFSM(Entity* pEntt);
-void UpdateEnemyFSM(Entity* pEntt);
 void UpdateEnemies();
+void UpdateEnemyFSM(Entity* pEntt);
 
 //---------------------------------------------------------
 // do some initialization stuff for this specific game state
 //---------------------------------------------------------
 void GameStateRun::Init() 
 {
+    const EntityID fogId = g_EnttMgr.GetEntt("fog")->GetId();
+    assert(fogId != INVALID_ENTT_ID);
+    g_Fog.Init(fogId);
 }
 
 //---------------------------------------------------------
@@ -99,12 +104,16 @@ void GameStateRun::ProcessInput()
 
             if (e.keyboard.code == KEY_ESCAPE && !bRepeat)
             {
-                g_EventMgr.PostEvent("TOGGLE_GAME_STATE_MENU", NO_DELAY, NO_ADDITIONAL_DATA);
+                EventData data;
+                data.ix = MODE_MENU;
+                g_EventMgr.PostEvent("SWITCH_GAME_STATE", NO_DELAY, &data);
             }
 
             else if (e.keyboard.code == KEY_F1 && !bRepeat)
             {
-                g_EventMgr.PostEvent("TOGGLE_GAME_STATE_EDITOR", NO_DELAY, NO_ADDITIONAL_DATA);
+                EventData data;
+                data.ix = MODE_EDITOR;
+                g_EventMgr.PostEvent("SWITCH_GAME_STATE", NO_DELAY, &data);
             }
 
             else if (e.keyboard.code == KEY_F3 && !bRepeat)
@@ -153,45 +162,18 @@ void GameStateRun::Update(const float dt)
         g_GameStat.updTimeMsComponents = Sys_Milliseconds(beg, Sys_TimePoint());
     }
 
-    TimePoint beg = Sys_TimePoint();
-    g_GameStat.updTimeMsGameUI = Sys_Milliseconds(beg, Sys_TimePoint());
-
+    //-----------------------
+    // update player and enemies
+    //-----------------------
+    UpdatePlayer();
+    UpdateEnemies();
 
     //-----------------------
     // exec gameplay scripts
     //-----------------------
-    beg = Sys_TimePoint();
+    const TimePoint beg = Sys_TimePoint();
     LuaCall("OnUpdate");
     g_GameStat.updTimeMsLuaOnUpdate = Sys_Milliseconds(beg, Sys_TimePoint());
-
-
-    //-----------------------
-    // update player 
-    //-----------------------
-    beg = Sys_TimePoint();
-
-    // update info about player's position
-    Entity*     player = g_EnttMgr.GetPlayer();
-    Transform* playerT = player->GetComponent<Transform>();
-    const Vec2 playerVel = player->GetComponent<Player>()->GetVelocity();
-
-    g_GameData.playerPos    = playerT->GetPos();
-    g_GameData.playerCenter = playerT->GetCenter();
-
-    UpdateCollision(player, playerVel, Sys_DeltaTime());
-
-    UpdatePlayerFSM(player);
-    g_GameStat.updTimeMsPlayer = Sys_Milliseconds(beg, Sys_TimePoint());
-
-
-    //-----------------------
-    // update enemies
-    //-----------------------
-    beg = Sys_TimePoint();
-
-    UpdateEnemies();
-
-    g_GameStat.updTimeMsEnemies = Sys_Milliseconds(beg, Sys_TimePoint());
 
     //-----------------------
     // push visible entts into render lists (create render items)
@@ -253,7 +235,7 @@ void GameStateRun::Render()
     LuaCall("RenderSceneUI");
     g_Text.Render();
 
-    //pUiGame_->RenderMouseCursor();
+    g_UiGame.RenderMouseCursor();
 
     if (g_GameData.bUseConsole)
     {
@@ -450,6 +432,27 @@ void GameStateRun::CollectRenderItemsTextures()
 }
 
 //---------------------------------------------------------
+// update all the player related stuff
+//---------------------------------------------------------
+void UpdatePlayer()
+{
+    const TimePoint beg = Sys_TimePoint();
+
+    // update info about player's position
+    Entity*       player = g_EnttMgr.GetPlayer();
+    Transform*   playerT = player->GetComponent<Transform>();
+    const Vec2 playerVel = player->GetComponent<Player>()->GetVelocity();
+
+    g_GameData.playerPos = playerT->GetPos();
+    g_GameData.playerCenter = playerT->GetCenter();
+
+    UpdateCollision(player, playerVel, Sys_DeltaTime());
+
+    UpdatePlayerFSM(player);
+    g_GameStat.updTimeMsPlayer = Sys_Milliseconds(beg, Sys_TimePoint());
+}
+
+//---------------------------------------------------------
 // Finite State Machine (FSM) for the player
 //---------------------------------------------------------
 void UpdatePlayerFSM(Entity* pEntt)
@@ -487,31 +490,30 @@ void UpdatePlayerFSM(Entity* pEntt)
 //---------------------------------------------------------
 // Finite State Machine (FSM) for enemies
 //---------------------------------------------------------
-void UpdateEnemyFSM(Entity* pEntt)
+void UpdateEnemyFSM(const EntityID enemyId, const eAIState state)
 {
-    assert(pEntt);
-    const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
-    assert(pEnemy);
+    assert(enemyId != INVALID_ENTT_ID);
+    assert(state >= 0 && state < NUM_AI_STATES);
 
-    switch (pEnemy->GetCurrState())
+    switch (state)
     {
-        // default state (staying at one place and do nothing)
-        case AI_IDLE:
+        case AI_IDLE:       // default state (staying at one place and do nothing)
         {
-            LuaCallVa("UpdateEnemyIdleState", "i", pEntt->GetId());
+            LuaCallVa("UpdateEnemyIdleState", "i", enemyId);
             break;
         }
-        case AI_MOVE: 
+        case AI_MOVE:        // move around
         { 
-            LuaCallVa("UpdateEnemyMoveState", "i", pEntt->GetId());
+            LuaCallVa("UpdateEnemyMoveState", "i", enemyId);
             break; 
         }
-        case AI_ATTACK: 
+        case AI_ATTACK:     // attack the player
         {
-            LuaCallVa("UpdateEnemyAttackState", "i", pEntt->GetId());
+            LuaCallVa("UpdateEnemyAttackState", "i", enemyId);
             break;
         }
-        case AI_DEATH: 
+        
+        case AI_DEATH:      // well... die
         { 
             break;
         }
@@ -523,11 +525,13 @@ void UpdateEnemyFSM(Entity* pEntt)
         { 
             break;
         }
-        case AI_CHASE:   // chase the player 
+
+        case AI_CHASE:      // chase the player 
         {
-            LuaCallVa("UpdateEnemyChasingState", "i", pEntt->GetId());
+            LuaCallVa("UpdateEnemyChasingState", "i", enemyId);
             break;
         }
+
         default:
         {
             LogErr(LOG, "unknown state for enemy");
@@ -535,40 +539,45 @@ void UpdateEnemyFSM(Entity* pEntt)
     }
 }
 
+//---------------------------------------------------------
+// update all the currently visible enemies
+//---------------------------------------------------------
 void UpdateEnemies()
 {
+    // calc duration of the enemies update process
+    const TimePoint beg = Sys_TimePoint();
+    
     const Vec2 playerCenter = g_GameData.playerCenter;
 
     //-----------------------
     // calc pathfinding for each visible enemy
     //-----------------------
-    for (const EntityID id : GetVisibleEnemies())
+    for (const EntityID enemyId : GetVisibleEnemies())
     {
-        Entity* pEnemy = g_EnttMgr.GetEntt(id);
+        Entity* pEnemy = g_EnttMgr.GetEntt(enemyId);
         const Enemy* e = pEnemy->GetComponent<Enemy>();
+
+        UpdateEnemyFSM(enemyId, e->GetCurrState());
+        UpdateCollision(pEnemy, e->GetVelocity(), Sys_DeltaTime());
 
         // is enemy seeing the player?
         if (!e->IsSeePoint(playerCenter))
             continue;
 
-        {
-            // search a path from the enemy to the player
-            const Vec2 posEnemy = pEnemy->GetComponent<Transform>()->GetCenter();
+        // search a path from the enemy to the player
+        const Vec2 posEnemy = pEnemy->GetComponent<Transform>()->GetCenter();
 
-            const TimePoint begPathFind = Sys_TimePoint();
+        const TimePoint begPathFind = Sys_TimePoint();
 
-            g_AIPathFinding.SetStart(posEnemy.x, posEnemy.y);
-            g_AIPathFinding.SetEnd(playerCenter.x, playerCenter.y);
-            g_AIPathFinding.SolveAStar();
+        g_AIPathFinding.SetStart(posEnemy.x, posEnemy.y);
+        g_AIPathFinding.SetEnd(playerCenter.x, playerCenter.y);
+        g_AIPathFinding.SolveAStar();
 
-            if (g_GameData.bDebugAINavigation)
-                g_AIPathFinding.PushPathToRender();
+        if (g_GameData.bDebugAINavigation)
+            g_AIPathFinding.PushPathToRender();
 
-            g_GameStat.updTimeMsAIPathfinding += Sys_Milliseconds(begPathFind, Sys_TimePoint());
-        }
-
-        UpdateEnemyFSM(pEnemy);
-        UpdateCollision(pEnemy, e->GetVelocity(), Sys_DeltaTime());
+        g_GameStat.updTimeMsAIPathfinding += Sys_Milliseconds(begPathFind, Sys_TimePoint());
     }
 
+    g_GameStat.updTimeMsEnemies = Sys_Milliseconds(beg, Sys_TimePoint());
 }

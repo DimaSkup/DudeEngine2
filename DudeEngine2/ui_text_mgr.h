@@ -38,8 +38,6 @@ enum eTextFlags
     TEXT_FADED    = (1 << 3),
 
     NUM_TEXT_FLAGS = 4,
-    //TEXT_ALIGN_LEFT = ,    // aligned to the left edge of the screen
-    //TEXT_ALIGN_RIGHT = ,
 };
 
 //---------------------------------------------------------

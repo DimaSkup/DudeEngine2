@@ -19,6 +19,7 @@
 #include "r_main.h"
 #include "macros.h"
 
+#include "components/transform.h"
 #include "components/sprite.h"
 #include "components/health.h"
 
@@ -28,6 +29,19 @@
 //                          INITIALIZATION
 // 
 //*****************************************************************************
+
+//---------------------------------------------------------
+// instantiate a global instance
+//---------------------------------------------------------
+UI_Game g_UiGame;
+
+//---------------------------------------------------------
+// default constructor
+//---------------------------------------------------------
+UI_Game::UI_Game()
+{
+    memset(mouseCursors_, 0, sizeof(mouseCursors_));
+}
 
 //---------------------------------------------------------
 // init this shit
@@ -51,9 +65,39 @@ void UI_Game::Init()
         assert(id != INVALID_ENTT_ID);
         uiItems_.push_back(id);
     }
+    
 
-    texIdMouseCursor_ = g_AssetMgr.GetTexId("ui_mouse_cursor");
-    assert(texIdMouseCursor_ != INVALID_TEX_ID);
+    const char* cursorTexNames[] = {
+        "ui_mouse_cursor",
+        "ui_mouse_cursor_writing",
+    };
+
+    const TexID texIdDefault = g_AssetMgr.GetTexId(cursorTexNames[0]);
+    const TexID texIdWriting = g_AssetMgr.GetTexId(cursorTexNames[1]);
+
+    Entity* pEntt = nullptr;
+    Transform* t = nullptr;
+    Sprite* pSpr = nullptr;
+
+    pEntt = g_EnttMgr.AddEntt("mouse_cursor_default", LAYER_UI);
+    mouseCursors_[MOUSE_TYPE_DEFAULT] = pEntt->GetId();
+    t    = &pEntt->AddComponent<Transform>(Vec2(0,0), Vec2i(34,46), 2);
+    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, !FIXED_ON_SCREEN);
+
+    pSpr->SetShow(false);
+    pSpr->SetSrcRectPos({ 0, 0 });
+    pSpr->SetSrcRectSize(t->GetLocalSize());
+
+
+
+    pEntt = g_EnttMgr.AddEntt("mouse_cursor_move_finger", LAYER_UI);
+    mouseCursors_[MOUSE_TYPE_MOVE_FINGER] = pEntt->GetId();
+    t    = &pEntt->AddComponent<Transform>(Vec2(0, 0), Vec2i(35, 46), 2);
+    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, !FIXED_ON_SCREEN);
+
+    pSpr->SetShow(false);
+    pSpr->SetSrcRectPos({ 34, 0 });
+    pSpr->SetSrcRectSize(t->GetLocalSize());
 }
 
 //*****************************************************************************
@@ -124,10 +168,19 @@ void UI_Game::RenderSceneUI()
 //---------------------------------------------------------
 void UI_Game::RenderMouseCursor()
 {
-    Texture*        tex = g_AssetMgr.GetTex(texIdMouseCursor_);
-    const Recti srcRect = { 0, tex->w, 0, tex->h };
+    const EntityID enttId = mouseCursors_[MOUSE_TYPE_DEFAULT];
+    const Entity* pCursor = g_EnttMgr.GetEntt(enttId);
+
+    const Transform* t = pCursor->GetComponent<Transform>();
+    const Sprite* pSpr = pCursor->GetComponent<Sprite>();
+    assert(pSpr);
+
+
+    Texture*        tex = g_AssetMgr.GetTex(pSpr->GetTexId());
+    const Vec2i size = t->GetLocalSize();
+    const Recti srcRect = pSpr->GetSrcRect();
     const Mouse&      m = GetMouseState();
-    const Recti dstRect = { m.px, m.px + tex->w, m.py, m.py + tex->h };
+    const Recti dstRect = { m.px, m.px + size.w, m.py, m.py + size.h };
 
     g_Render.DrawRect(tex, srcRect, dstRect, COLOR_WHITE, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
 }

@@ -120,7 +120,6 @@ private:
     Map* pMap_;
     GameStateMgr gameStateMgr_;
     
-    UI_Game*   pUiGame_;
     DbgRender  dbgRender_;
 
     

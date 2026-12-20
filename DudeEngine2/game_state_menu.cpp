@@ -17,6 +17,7 @@
 #include "event_mgr.h"
 #include "collision.h"
 #include "ui_text_mgr.h"
+#include "ui_game.h"
 #include "asset_mgr.h"
 #include "texture.h"
 #include "input.h"
@@ -293,7 +294,7 @@ void GameStateMenu::OnEnter()
     g_GameData.viewportTopLeft = { 0,0 };
     g_Text.ClearFadedTexts();
 
-    g_AssetMgr.PlaySound("menu_background");
+    //g_AssetMgr.PlaySound("menu_background");
 }
 
 //---------------------------------------------------------
@@ -385,18 +386,7 @@ void GameStateMenu::Render()
     //-----------------------
     // render in-game mouse cursor
     //-----------------------
-    const Mouse& m = GetMouseState();
-    pTex    = g_AssetMgr.GetTex(texIdMouseCursor_);
-    srcRect = { 0, pTex->w, 0, pTex->h };
-    dstRect = { m.px, m.px + pTex->w, m.py, m.py + pTex->h };
-
-    g_Render.DrawRect(pTex, 
-                      srcRect, 
-                      dstRect, 
-                      COLOR_WHITE,
-                      NO_FLIP, 
-                      NO_ROTATION_CENTER, 
-                      NO_ROTATION);
+    g_UiGame.RenderMouseCursor();
 }
 
 //---------------------------------------------------------

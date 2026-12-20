@@ -1056,8 +1056,10 @@ void LoadDamage(FILE* fp, Entity* pEntt)
     assert(fp && pEntt);
     assert(!pEntt->HasComponent<Damage>());
 
-    pEntt->AddComponent<Damage>(FileReadFloat(fp, "cooldown_max_sec:"), 
-                                FileReadFloat(fp, "damage:"));
+    const float cooldownSec = FileReadFloat(fp, "cooldown_max_sec:");
+    const float damage      = FileReadFloat(fp, "damage:");
+
+    pEntt->AddComponent<Damage>(cooldownSec, damage);
 }
 
 //---------------------------------------------------------

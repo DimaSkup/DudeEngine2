@@ -96,13 +96,10 @@ GameStat g_GameStat;
 //---------------------------------------------------------
 // constructor / destructor
 //---------------------------------------------------------
-Game::Game() :
-    pMap_(nullptr),
-    pUiGame_(nullptr)
+Game::Game() : pMap_(nullptr)
 {
     STATIC_ASSERT(NUM_LAYERS == ARRAY_SIZE(s_LayerNames));
 
-    pUiGame_        = new UI_Game();
     g_pFacadeEngine = new UI_FacadeEngine(this);
 
     snprintf(levelName_,    sizeof(levelName_), defaultLevelName);
@@ -189,7 +186,7 @@ void Game::Init()
     // we start in the game menu
     SwitchGameState(MODE_MENU);
 
-    pUiGame_->Init();
+    g_UiGame.Init();
 }
 
 //---------------------------------------------------------
@@ -326,21 +323,28 @@ void Game::Update()
 
     Sys_TimerUpdate();
 
+    // when calculate updating duration, we don't condider possible delaying before
+    const TimePoint updTimeStart = Sys_TimePoint();
+    TimePoint beg;
+    memset(&g_GameStat, 0, sizeof(g_GameStat));
+
+
+    // 
+    // frustum culling: gather all the visible objects, colliders, enemies, etc.
+    //
+    beg = Sys_TimePoint();
+    FrustumCull();
+    g_GameStat.updTimeMsFrustumCull = Sys_Milliseconds(beg, Sys_TimePoint());
+
     float dt = Sys_DeltaTime();
     gameStateMgr_.GetCurrState()->Update(dt);
 
     if (IsPaused())
         dt = 0.0f;
 
-    pUiGame_->Update();
+    g_UiGame.Update();
     g_AIPathFinding.Update();
 
-
-    memset(&g_GameStat, 0, sizeof(g_GameStat));
-
-    // when calculate updating duration, we don't condider possible delaying before
-    const TimePoint updTimeStart = Sys_TimePoint();
-    TimePoint beg;
 
     //
     // update entities' components
@@ -351,13 +355,7 @@ void Game::Update()
 
     UpdateCameraPos();
 
-    // 
-    // frustum culling: gather all the visible objects, colliders, enemies, etc.
-    //
-    beg = Sys_TimePoint(); 
-
-    FrustumCull();
-    g_GameStat.updTimeMsFrustumCull = Sys_Milliseconds(beg, Sys_TimePoint());
+    
 
 
     //
@@ -368,7 +366,7 @@ void Game::Update()
     // handle events from the events queue
     while (const Event* pEvent = g_EventMgr.GetNextEvent())
     {
-        assert(pEvent->id != INVALID_EVENT_ID);
+        //assert(pEvent->id != INVALID_EVENT_ID);
         g_EventMgr.TriggerEvent(pEvent->id, &pEvent->data);
     }
 
@@ -378,20 +376,16 @@ void Game::Update()
     {
         if (e.dispatchTime < currTime)
         {
-            assert(e.id != INVALID_EVENT_ID);
+            //assert(e.id != INVALID_EVENT_ID);
             g_EventMgr.TriggerEvent(e.id, &e.data);
         }
     }
 
-
-
     g_GameStat.updTimeMsEvents = Sys_Milliseconds(beg, Sys_TimePoint());
-
-
-    
 
    
     g_Text.Update(dt);
+
     g_GameStat.updTimeMs = Sys_Milliseconds(updTimeStart, Sys_TimePoint());
 
 }
@@ -417,7 +411,6 @@ void Game::Render()
 void Game::Shutdown()
 {
     lua_close(g_pLuaState);
-    SafeDelete(pUiGame_);
     SafeDelete(pMap_);
     g_AssetMgr.ClearData();
     g_EnttMgr.ClearData();
