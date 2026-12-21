@@ -23,6 +23,7 @@
 
 void UpdateCameraPos();
 
+void SetCameraPos(const int x, const int y);
 void SetCameraPos(const Vec2i& p);
 void SetCameraPos(const Vec2& p);
 void SetCameraSize(const Vec2i& sz);

@@ -44,7 +44,6 @@ UI_Editor::UI_Editor()
     memset(&g_EditorState, 0, sizeof(g_EditorState));
 
     g_EditorState.bGrabbingEntt     = false;
-    g_EditorState.bNoClipMode       = false;
 
     pTilemapEd_ = new UI_EditorTilemap();
     pEnttsEd_   = new UI_EditorEntts();
@@ -85,8 +84,8 @@ void UI_Editor::RenderViewport(Texture* pSceneViewport)
     const ImVec2        winSz = ImGui::GetWindowSize();
 
     // save viewport params for later use in editors
-    g_GameData.viewportTopLeft = { winMin.x, winMin.y };
-    g_GameData.viewportSize    = { winSz.x, winSz.y };
+    g_GameData.viewportPos  = { (int)winMin.x, (int)winMin.y };
+    g_GameData.viewportSize = { (int)winSz.x,  (int)winSz.y };
 
     // is viewport hovered by mouse cursor?
     const Rect  winRect = { winMin.x, winMax.x, winMin.y, winMax.y };
@@ -381,6 +380,7 @@ bool UI_Editor::IsSceneViewportHovered() const
     return g_EditorState.bSceneViewportHovered;
 }
 
+#if 0
 //---------------------------------------------------------
 // enable/disable camera's free fly
 //---------------------------------------------------------
@@ -396,6 +396,7 @@ bool UI_Editor::IsCameraNoClip() const
 {
     return g_EditorState.bNoClipMode;
 }
+#endif
 
 //---------------------------------------------------------
 // get the only layer which is allowed for selection
@@ -851,7 +852,7 @@ void UI_Editor::DrawEnttsSelectableList(Entity** entts, const uint numEntts)
             g_pFacadeEngine->FocusCameraOnEntt(entts[i]->GetId());
          
             // always switch to noclip when select any entt in the list
-            g_EditorState.bNoClipMode = true;
+            g_GameData.bNoClip = true;
         }
     }
 }

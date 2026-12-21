@@ -18,12 +18,20 @@
 
 #include "game_state_base.h"
 
+//-----------------------------------------------
 // forward declaration (pointer use only)
+//-----------------------------------------------
 class UI_Game;
+class DbgRender;
+
+//-----------------------------------------------
 
 class GameStateRun : public IGameState
 {
 public:
+    GameStateRun();
+    ~GameStateRun();
+
     virtual void Init()                 override;
     virtual void OnEnter()              override;
     virtual void ProcessInput()         override;
@@ -35,6 +43,9 @@ private:
     void TriggerVisibleTriggers();
     void ProcessInputConsole();
     void CollectRenderItemsTextures();
+
+private:
+    DbgRender* pDbgRender_;
 };
 
 #endif

@@ -176,15 +176,9 @@ void UpdateCameraPos()
 
 //---------------------------------------------------------
 
-void SetCameraPos(const Vec2i& p)
-{
-    s_Camera.pos = p;
-}
-
-void SetCameraPos(const Vec2& p)
-{
-    s_Camera.pos = ToVec2i(p);
-}
+void SetCameraPos(const int x, const int y) { s_Camera.pos = { x,y }; }
+void SetCameraPos(const Vec2i& p)           { s_Camera.pos = p; }
+void SetCameraPos(const Vec2& p)            { s_Camera.pos = ToVec2i(p); }
 
 void SetCameraSize(const Vec2i& sz)
 {

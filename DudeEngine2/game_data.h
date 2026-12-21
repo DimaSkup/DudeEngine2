@@ -20,10 +20,12 @@
 
 struct GameData
 {
+    void* pRT;
+
     Vec2i    wndSize;           // current size of the game/editor window
     Vec2i    screenSize;        // size in pixels of your monitor (screen)
-    Vec2     viewportTopLeft;   // top left viewport's corner position on the screen
-    Vec2     viewportSize;      // working area (rectangle where render the scene)
+    Vec2i    viewportPos;       // top left viewport's corner position on the screen
+    Vec2i    viewportSize;      // working area (rectangle where render the scene)
 
     Vec2i    mousePosW;         // mouse cursor position in the game world
 

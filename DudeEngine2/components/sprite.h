@@ -131,7 +131,9 @@ public:
     void             SetZIndex(int zIndex);
 
     void             SetSrcRectPos(const Vec2i p);
+    void             SetSrcRectPos(const int x, const int y);
     void             SetSrcRectSize(const Vec2i sz);
+    void             SetSrcRectSize(const int w, const int h);
 
     //-----------------------------------------------------
     // inline setters

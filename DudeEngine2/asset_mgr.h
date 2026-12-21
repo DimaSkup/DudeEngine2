@@ -139,7 +139,7 @@ private:
     void             SaveTexturesHelper(const char* filepath, const eAssetAttr attrMask) const;
     void             SaveSoundsHelper  (const char* filepath, const eAssetAttr attrMask) const;
 
-    Texture*         LoadTexture(const char* fileName);
+    Texture*         LoadTextureFromFile(const char* fileName);
     index            GetTexIdx(const TexID texId) const;
     index            GetTexIdx(const char* texName) const;
     bool             HasTex(const char* texName) const;
@@ -164,7 +164,7 @@ private:
     // animations
     cvector<AnimID>         animIds_;
     cvector<Animation>      animations_;
-    cvector<char*>          animNames_;
+    cvector<AnimName>       animNames_;
 
     // sounds
     cvector<SoundID>        soundIds_;

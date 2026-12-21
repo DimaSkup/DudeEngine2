@@ -140,10 +140,7 @@ void EntityMgr::LoadEntts(const char* filePath)
     EntitySaveLoad loader;
     FILE* fp = fopen(filePath, "r");
     if (!fp)
-    {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filePath);
-        return;
-    }
+        LogFatal(LOG, ERR_OPEN_FILE, filePath);
 
     char buf[128];
     char enttName[MAX_LEN_ENTT_NAME];
@@ -215,7 +212,7 @@ void EntityMgr::SaveUiEntts(const char* filepath)
     FILE* fp = fopen(filepath, "w");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return;
     }
 
@@ -246,7 +243,7 @@ void EntityMgr::SaveEntts(const char* filePath)
     FILE* fp = fopen(filePath, "w");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filePath);
+        LogErr(LOG, ERR_OPEN_FILE, filePath);
         return;
     }
 
@@ -322,8 +319,8 @@ uint EntityMgr::GetNumEntts() const
 //---------------------------------------------------------
 void EntityMgr::Update(const float dt)
 {
-    if (dt < EPSILON_E5)
-        return;
+    //if (dt < EPSILON_E5)
+    //    return;
 
     for (Entity* pEntt : entities_)
     {

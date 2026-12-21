@@ -24,6 +24,7 @@
 #include "log.h"
 #include "r_main.h"             // rendering backend
 #include "r_list.h"             // rendering lists
+#include "r_debug.h"
 #include "frustum_cull.h"
 #include "game_data.h"          
 #include "game_stat.h"
@@ -32,6 +33,7 @@
 #include "fog.h"
 #include "camera.h"
 #include "ai_path_finding.h"
+#include "mem_helpers.h"
 
 #include "components/player.h"
 #include "components/transform.h"
@@ -47,6 +49,22 @@ void UpdatePlayer();
 void UpdatePlayerFSM(Entity* pEntt);
 void UpdateEnemies();
 void UpdateEnemyFSM(Entity* pEntt);
+
+//---------------------------------------------------------
+// default constructor
+//---------------------------------------------------------
+GameStateRun::GameStateRun()
+{
+    pDbgRender_ = NEW DbgRender();
+}
+
+//---------------------------------------------------------
+// destructor
+//---------------------------------------------------------
+GameStateRun::~GameStateRun()
+{
+    SafeDelete(pDbgRender_);
+}
 
 //---------------------------------------------------------
 // do some initialization stuff for this specific game state
@@ -70,7 +88,7 @@ void GameStateRun::OnEnter()
 
     g_GameData.wndSize = g_Render.GetWndSize();
     SetCameraSize(g_GameData.wndSize);           // camera's size is the same as window
-    g_GameData.viewportTopLeft = { 0,0 };
+    g_GameData.viewportPos = { 0,0 };
     g_GameData.bGamePaused = false;
 }
 
@@ -118,7 +136,7 @@ void GameStateRun::ProcessInput()
 
             else if (e.keyboard.code == KEY_F3 && !bRepeat)
             {
-                g_GameData.bShowDebugInfo ^= g_GameData.bShowDebugInfo;
+                g_GameData.bShowDebugInfo = ~g_GameData.bShowDebugInfo;
             }
 
             // hot-reload of Lua-scripts
@@ -153,16 +171,6 @@ void GameStateRun::ProcessInput()
 void GameStateRun::Update(const float dt) 
 {
     //-----------------------
-    // update fog
-    //-----------------------
-    if (g_GameData.bShowFog)
-    {
-        const TimePoint beg = Sys_TimePoint();
-        g_Fog.Update();
-        g_GameStat.updTimeMsComponents = Sys_Milliseconds(beg, Sys_TimePoint());
-    }
-
-    //-----------------------
     // update player and enemies
     //-----------------------
     UpdatePlayer();
@@ -176,11 +184,20 @@ void GameStateRun::Update(const float dt)
     g_GameStat.updTimeMsLuaOnUpdate = Sys_Milliseconds(beg, Sys_TimePoint());
 
     //-----------------------
+    // update fog
+    //-----------------------
+    if (g_GameData.bShowFog)
+    {
+        const TimePoint beg = Sys_TimePoint();
+        g_Fog.Update();
+        g_GameStat.updTimeMsComponents = Sys_Milliseconds(beg, Sys_TimePoint());
+    }
+
+    //-----------------------
     // push visible entts into render lists (create render items)
     // and collect textures for each render item
     //-----------------------
-    R_PushVisibleEnttsToRender();
-    CollectRenderItemsTextures();
+    R_PushSceneToRender();
 }
 
 //---------------------------------------------------------
@@ -207,18 +224,11 @@ void GameStateRun::Render()
     // render scene objects
     g_Render.DrawRenderItems(g_RenderLists[LAYER_ENTITY].items);
 
-
     if (g_GameData.bShowFog)
         g_Fog.Render();
 
-    if (g_EnttMgr.IsShowLayer(LAYER_UI))
-    {
-        // push game's UI elements for rendering
-        //pUiGame_->RenderSceneUI();
-    }
-
     // render game UI elements
-    //g_Render.DrawRenderItems(g_RenderLists[LAYER_UI].items);
+    g_Render.DrawRenderItems(g_RenderLists[LAYER_UI].items);
 
     //
     // render debugging stuff
@@ -393,45 +403,6 @@ void GameStateRun::ProcessInputConsole()
 }
 
 //---------------------------------------------------------
-// get a texture for each render item of each render list
-//---------------------------------------------------------
-void GameStateRun::CollectRenderItemsTextures()
-{
-    for (int i = 0; i < NUM_LAYERS; ++i)
-    {
-        cvector<RenderItem>& items = g_RenderLists[i].items;
-
-        // for tilemaps we use the same texture for each item
-        if (i == LAYER_TILEMAP && !items.empty())
-        {
-            Texture* pTex = g_AssetMgr.GetTex(items[0].texId);
-
-            for (RenderItem& it : g_RenderLists[LAYER_TILEMAP].items)
-                it.pTex = pTex;
-        }
-
-        // all the other layers...
-        else
-        {
-            TexID texId = -1;
-            Texture* pTex = nullptr;
-
-            for (RenderItem& it : items)
-            {
-                // select another texture if need
-                if (texId != it.texId)
-                {
-                    texId = it.texId;
-                    pTex = g_AssetMgr.GetTex(texId);
-                }
-
-                it.pTex = pTex;
-            }
-        }
-    }
-}
-
-//---------------------------------------------------------
 // update all the player related stuff
 //---------------------------------------------------------
 void UpdatePlayer()
@@ -556,6 +527,7 @@ void UpdateEnemies()
     {
         Entity* pEnemy = g_EnttMgr.GetEntt(enemyId);
         const Enemy* e = pEnemy->GetComponent<Enemy>();
+        assert(e);
 
         UpdateEnemyFSM(enemyId, e->GetCurrState());
         UpdateCollision(pEnemy, e->GetVelocity(), Sys_DeltaTime());

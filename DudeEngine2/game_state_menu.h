@@ -139,7 +139,6 @@ private:
     TexID  texIdHover_;              // used when btn is hovered by mouse                                
     TexID  texIdDown_;               // used when btn is pressed
     TexID  texIdMenuBg_;             // background image
-    TexID  texIdMouseCursor_;        // mouse cursor texture
 };
 
 #endif

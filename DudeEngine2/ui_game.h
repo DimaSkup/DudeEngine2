@@ -25,8 +25,8 @@
 enum eMouseCursorType
 {
     MOUSE_TYPE_DEFAULT = 0,
-    MOUSE_TYPE_MOVE_FINGER,
-    MOUSE_TYPE_FEATHER,
+    MOUSE_TYPE_PRESSED,
+    MOUSE_TYPE_WRITING,
     MOUSE_TYPE_EYE,
     MOUSE_TYPE_SWORD,
 
@@ -42,17 +42,23 @@ public:
     UI_Game();
 
     void Init();
-    void Update();
+    void Update(const float dt);
 
-    void RenderSceneUI();
+    void SetMouseCursorType(const eMouseCursorType type);
+
+    void PushSceneUiToRender();
     void RenderMouseCursor();
 
 private:
     void UpdatePlayerHpBar();
+    void UpdateMouseCursor(const float dt);
+
+    bool IsMouseHoverAnyEnemy(const int mousePX, const int mousePY);
 
 private:
     cvector<EntityID> uiItems_;
     EntityID          mouseCursors_[NUM_MOUSE_CURSOR_TYPES];
+    eMouseCursorType  currCursorType_;
 };
 
 //---------------------------------------------------------

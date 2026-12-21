@@ -29,6 +29,8 @@
 #include "camera.h"
 #include "collision.h"
 #include "mem_helpers.h"
+#include "ui_game.h"
+#include "r_debug.h"
 
 #include "components/collider.h"
 #include "components/transform.h"
@@ -44,6 +46,7 @@ GameStateEditor::GameStateEditor() : bEntityCreated_(false)
 {
     pUiEditor_   = NEW UI_Editor();
     pImGuiLayer_ = NEW ImGuiLayer();
+    pDbgRender_  = NEW DbgRender();
 
     memset(hiddenEntts_, 0, sizeof(hiddenEntts_));
 }
@@ -55,6 +58,7 @@ GameStateEditor::~GameStateEditor()
 {
     SafeDelete(pUiEditor_);
     SafeDelete(pImGuiLayer_);
+    SafeDelete(pDbgRender_);
 }
 
 //---------------------------------------------------------
@@ -128,6 +132,7 @@ void GameStateEditor::ProcessInput()
 //---------------------------------------------------------
 void GameStateEditor::Update(const float dt)
 {
+    R_PushSceneToRender();
 }
 
 //---------------------------------------------------------
@@ -142,22 +147,14 @@ void GameStateEditor::OnExit()
 //---------------------------------------------------------
 void GameStateEditor::Render()
 {
-#if 0
     if (!g_EnttMgr.HasEntts())
         return;
 
-    // clear the render lists before the frame
-    ClearRenderLists();
-
-    // set the background color and clear back buffer
+    // in editor we render scene into a specific render target
+    g_Render.BindRenderTarget(g_Render.GetViewportRenderTarget());
     g_Render.SetDrawColor(COLOR_BLACK);
     g_Render.BeginFrame();
 
-    // in editor we render scene into a specific render target
-    g_Render.BindRenderTarget(g_Render.GetViewportRenderTarget());
-    g_Render.BeginFrame();
-
-   
     // render map tiles (ground/water by itself)
     g_Render.DrawRenderItems(g_RenderLists[LAYER_TILEMAP].items);
 
@@ -167,49 +164,25 @@ void GameStateEditor::Render()
     // render scene objects
     g_Render.DrawRenderItems(g_RenderLists[LAYER_ENTITY].items);
 
-
     if (g_GameData.bShowFog)
         g_Fog.Render();
-
-    if (g_EnttMgr.IsShowLayer(LAYER_UI))
-    {
-        // push game's UI elements for rendering
-        pUiGame_->RenderSceneUI();
-    }
 
     // render game UI elements
     g_Render.DrawRenderItems(g_RenderLists[LAYER_UI].items);
 
     // draw a rectangle around each selected entity to highlight it
     DrawHighlightSelectedEntts();
-    
+
     g_Text.Render();
-
-    //
-    // render debugging stuff
-    //
-    dbgRender_.Render(visEntts_[LAYER_ENTITY].entts,
-                      visTriggers_,
-                      visEnemies_);
-
-    if (g_GameData.bDebugAINavigation)
-        aiPathFinding_.RenderDebug();
-
 
     g_Render.UnbindRenderTargets();
 
     //
     // render editor's panels
     //
-    imGuiLayer_->Begin();
+    pImGuiLayer_->Begin();
     pUiEditor_->Render(g_Render.GetViewportRenderTarget());
-    imGuiLayer_->End();
-
-    pUiGame_->RenderMouseCursor();
-
-    // swap front and back buffers
-    g_Render.RenderPresent();
-#endif
+    pImGuiLayer_->End();
 }
 
 
@@ -297,6 +270,8 @@ void GameStateEditor::ChangeSelectedEnttsPos(Vec2i newCenter)
         Entity* pEntt = g_EnttMgr.GetEntt(ids[i]);
         pEntt->GetComponent<Transform>()->Translate(offset);
     }
+
+
 }
 
 //---------------------------------------------------------
@@ -354,7 +329,6 @@ EntityID GetPickedEnttId(Entity* const* entities,
     //
     // push input entities for rendering
     //
-    ClearRenderLists();
     const Vec2i iMin = { (int)min.x, (int)min.y };
     const eLayerType layer = entities[0]->GetLayer();
 
@@ -378,6 +352,9 @@ EntityID GetPickedEnttId(Entity* const* entities,
     };
     assert(numEntts <= ARRAY_SIZE(targetColors));
 
+    // clear the render lists before pushing new items
+    ClearRenderLists();
+
     for (int i = 0; i < numEntts; ++i)
     {
         const Entity* pEntt = entities[i];
@@ -399,6 +376,8 @@ EntityID GetPickedEnttId(Entity* const* entities,
             -iMin.x + 1,  // shift right
         };
 
+       
+
         for (int j = 0; j < ARRAY_SIZE(offX); ++j)
         {
             const Recti tmpDst = { dst.x0 + offX[j], dst.x1 + offX[j], dst.y0, dst.y1 };
@@ -407,12 +386,12 @@ EntityID GetPickedEnttId(Entity* const* entities,
             for (int r = 0; r < 10; ++r)
             {
                 PushItemToRenderList(layer,
-                    pSpr->GetTexId(),
-                    pSpr->GetSrcRect(),
-                    tmpDst,
-                    Color{ targetColors[i] },
-                    pSpr->GetFlipMode(),
-                    pSpr->GetZIndex());
+                                     pSpr->GetTexId(),
+                                     pSpr->GetSrcRect(),
+                                     tmpDst,
+                                     Color{ targetColors[i] },
+                                     pSpr->GetFlipMode(),
+                                     pSpr->GetZIndex());
             }
         }
     }
@@ -421,16 +400,31 @@ EntityID GetPickedEnttId(Entity* const* entities,
     // create and bind a temporal render target
     //
     const Texture* pOldRT = g_Render.GetCurrentRenderTarget();
-    Texture* pRT = g_Render.CreateRenderTarget(renderTargetSz.w, renderTargetSz.h);
+    //Texture* pRT = g_Render.CreateRenderTarget(renderTargetSz.w, renderTargetSz.h);
+
+    Texture* pRT = nullptr;
+
+    if (g_GameData.pRT == nullptr)
+    {
+        pRT = g_Render.CreateRenderTarget(renderTargetSz.w, renderTargetSz.h);
+        g_GameData.pRT = pRT;
+    }
+    else
+    {
+        DestroyTexture((Texture*)g_GameData.pRT);
+        pRT = g_Render.CreateRenderTarget(renderTargetSz.w, renderTargetSz.h);
+        g_GameData.pRT = pRT;
+    }
 
     g_Render.BindRenderTarget(pRT);
-    g_Render.SetDrawColor(0, 0, 0, 255);
+    g_Render.SetDrawColor(COLOR_BLACK);
     g_Render.BeginFrame();
 
     //
     // sort entities by Y and render them into temporal render target
     //
-    SortRenderListItemsByY(entities[0]->GetLayer());
+    SortRenderListItemsByY(layer);
+    R_CollectRenderItemsTextures(layer);
     g_Render.DrawRenderItems(g_RenderLists[layer].items);
     ClearRenderLists();
 
@@ -438,8 +432,8 @@ EntityID GetPickedEnttId(Entity* const* entities,
     // sample a 1x1 texel from the temp render target
     //
     const Mouse& m = GetMouseState();
-    const int tx = m.px - iMin.x - (int)g_GameData.viewportTopLeft.x;
-    const int ty = m.py - iMin.y - (int)g_GameData.viewportTopLeft.y;
+    const int tx = m.px - iMin.x - (int)g_GameData.viewportPos.x;
+    const int ty = m.py - iMin.y - (int)g_GameData.viewportPos.y;
     const SDL_Rect pixelRect{ tx, ty, 1, 1 };
 
     Uint32 pixel = 0;
@@ -451,7 +445,7 @@ EntityID GetPickedEnttId(Entity* const* entities,
     }
 
     // release the temp render target
-    DestroyTexture(pRT);
+    //DestroyTexture(pRT);
     g_Render.BindRenderTarget(pOldRT);
 
     //
@@ -501,7 +495,7 @@ EntityID GameStateEditor::PickEntt(const Vec2i posW, const eLayerType layer)
         const EntityID enttId = pEntt->GetId();
 
         // and prevent selection of some entities
-        if (enttId != fogId)
+        if (enttId == fogId)
             continue;
 
         // prevent selection of the hidden entity
@@ -560,8 +554,8 @@ void GameStateEditor::HandleMouseInputMove()
     }
 
     // calculate position of the mouse cursor in the world
-    g_GameData.mousePosW.x = mousePos.x + GetCameraPos().x - (int)g_GameData.viewportTopLeft.x;
-    g_GameData.mousePosW.y = mousePos.y + GetCameraPos().y - (int)g_GameData.viewportTopLeft.y;
+    g_GameData.mousePosW.x = mousePos.x + GetCameraPos().x - g_GameData.viewportPos.x;
+    g_GameData.mousePosW.y = mousePos.y + GetCameraPos().y - g_GameData.viewportPos.y;
 
                
     if (pUiEditor_->IsAnyModalWndOpened())
@@ -599,9 +593,8 @@ void GameStateEditor::HandleMouseInputMove()
                 break;  // interrupt the for-loop
             }
 
-            if (bUpdAiGrid)
+            if (bUpdAiGrid && g_GameData.bStickEnttToMouse)
             {
-                assert(0 && "FIXME");
                 //UpdateObstaclesInAIGrid();
             }
 
@@ -864,7 +857,7 @@ void GameStateEditor::HandleKeyboardInput(const int keyCode, const bool bRepeat)
     // toggle free fly mode
     else if (keyCode == KEY_F2 && !bRepeat)
     {
-        pUiEditor_->ToggleCameraNoClip();
+        g_GameData.bNoClip = ~g_GameData.bNoClip;
     }
 
     // delete all the selected entities
@@ -903,20 +896,17 @@ void GameStateEditor::DrawHighlightSelectedEntts()
 {
     if (pUiEditor_->IsAnyEnttSelected())
     {
-        assert(0 && "FIXME");
-#if 0
-        dbgRender_.RenderEditorSelectedEnttsCursors(
+        pDbgRender_->RenderEditorSelectedEnttsCursors(
             pUiEditor_->GetSelectedEnttsIds(),
             pUiEditor_->GetNumSelectedEntts(),
             pUiEditor_->GetSelectedEnttsPivotIdx());
-#endif
     }
 
     // draw a rectangle to highlight hovered map's cell
     if (pUiEditor_->GetActiveEditor() == EDITOR_TILEMAP)
     {
-        const int hoveredMapCellIdxX = { g_GameData.mousePosW.x / MAP_CELL_SIZE };
-        const int hoveredMapCellIdxY = { g_GameData.mousePosW.y / MAP_CELL_SIZE };
+        const int hoveredMapCellIdxX = { (g_GameData.mousePosW.x) / MAP_CELL_SIZE };
+        const int hoveredMapCellIdxY = { (g_GameData.mousePosW.y) / MAP_CELL_SIZE };
 
         const int x0 = hoveredMapCellIdxX * MAP_CELL_SIZE - GetCameraPos().x;
         const int y0 = hoveredMapCellIdxY * MAP_CELL_SIZE - GetCameraPos().y;
@@ -925,5 +915,4 @@ void GameStateEditor::DrawHighlightSelectedEntts()
 
         g_Render.DrawRectEx(x0, y0, x1, y1, COLOR_RED, 1);
     }
-
 }

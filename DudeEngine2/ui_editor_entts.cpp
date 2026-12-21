@@ -155,6 +155,10 @@ void UI_EditorEntts::RenderEnttData()
 
     ImGui::Separator();
 
+    Texture* pTex = (Texture*)g_GameData.pRT;
+    if (pTex)
+        ImGui::Image(pTex->pTex, {(float)pTex->w, (float)pTex->h});
+
     //
     // draw properties of the selected (pivot) entity
     //

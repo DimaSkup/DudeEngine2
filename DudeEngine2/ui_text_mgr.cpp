@@ -328,7 +328,7 @@ bool TextMgr::SetLocale(const char* locale)
     FILE* fp = fopen(path, "r");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, path);
+        LogErr(LOG, ERR_OPEN_FILE, path);
         return false;
     }
 

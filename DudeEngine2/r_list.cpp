@@ -16,7 +16,10 @@
 #include "components/tile.h"
 #include "components/sprite.h"
 #include "frustum_cull.h"
-#include "entity.h"
+#include "entity_mgr.h"
+#include "asset_mgr.h"
+#include "ui_game.h"
+
 
 
 // globals
@@ -114,15 +117,19 @@ void SortRenderListItemsByY(const eLayerType layer)
     std::qsort(items, numItems, sizeof(RenderItem), CmpLowY);
 }
 
+
+//***************************************************************************************
+
+
 //---------------------------------------------------------
 // push entities' rendering data into the render lists
 //---------------------------------------------------------
 void R_PushVisibleEnttsToRender()
 {
     // clear the render lists after the prev frame
-    ClearRenderLists();
+    ClearRenderLists(); 
 
-
+    // for each layer...
     for (int i = 0; i < NUM_LAYERS; ++i)
     {
         const eLayerType layer = eLayerType(i);
@@ -150,4 +157,65 @@ void R_PushVisibleEnttsToRender()
     SortRenderListItemsByY(LAYER_ENTITY);
     SortRenderListItemsByZindex(LAYER_GND_DECAL);
     SortRenderListItemsByZindex(LAYER_UI);
+}
+
+//---------------------------------------------------------
+// get a texture for each render item of each render list
+//---------------------------------------------------------
+void R_CollectRenderItemsTextures(const eLayerType layer)
+{
+    assert(layer >= 0 && layer < NUM_LAYERS);
+
+    cvector<RenderItem>& items = g_RenderLists[layer].items;
+    if (items.empty())
+        return;
+
+    // for tilemaps we use the same texture for each item
+    if (layer == LAYER_TILEMAP && !items.empty())
+    {
+        Texture* pTex = g_AssetMgr.GetTex(items[0].texId);
+
+        for (RenderItem& it : g_RenderLists[LAYER_TILEMAP].items)
+            it.pTex = pTex;
+    }
+
+    // all the other layers...
+    else
+    {
+        TexID texId = -1;
+        Texture* pTex = nullptr;
+
+        for (RenderItem& it : items)
+        {
+            // select another texture if need
+            if (texId != it.texId)
+            {
+                texId = it.texId;
+                pTex = g_AssetMgr.GetTex(texId);
+            }
+
+            it.pTex = pTex;
+        }
+    }
+}
+
+//---------------------------------------------------------
+// push visible entts into render lists (create render items)
+// and collect textures for each render item
+//---------------------------------------------------------
+void R_PushSceneToRender()
+{
+    //-----------------------
+    // push visible entts into render lists (create render items)
+    // and collect textures for each render item
+    //-----------------------
+    R_PushVisibleEnttsToRender();
+
+    if (g_EnttMgr.IsShowLayer(LAYER_UI))
+        g_UiGame.PushSceneUiToRender();
+
+    for (int i = 0; i < NUM_LAYERS; ++i)
+    {
+        R_CollectRenderItemsTextures((eLayerType)i);
+    }
 }

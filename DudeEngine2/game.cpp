@@ -280,8 +280,8 @@ void Game::SwitchGameState(const eGameState state)
 Vec2 Game::ScreenToWorld(const Vec2i s) const
 {
     const Vec2i camPos = GetCameraPos();
-    const float x = s.x + camPos.x - g_GameData.viewportTopLeft.x;
-    const float y = s.y + camPos.y - g_GameData.viewportTopLeft.y;
+    const float x = s.x + camPos.x - (float)g_GameData.viewportPos.x;
+    const float y = s.y + camPos.y - (float)g_GameData.viewportPos.y;
     return Vec2 { x,y };
 }
 
@@ -291,8 +291,8 @@ Vec2 Game::ScreenToWorld(const Vec2i s) const
 Vec2i Game::WorldToScreen(const Vec2 p) const 
 {
     const Vec2i camPos = GetCameraPos();
-    const float x = p.x + g_GameData.viewportTopLeft.x - camPos.x;
-    const float y = p.y + g_GameData.viewportTopLeft.y - camPos.y;
+    const float x = p.x + g_GameData.viewportPos.x - camPos.x;
+    const float y = p.y + g_GameData.viewportPos.y - camPos.y;
     return Vec2i((int)x, (int)y);
 }
 
@@ -339,10 +339,11 @@ void Game::Update()
     float dt = Sys_DeltaTime();
     gameStateMgr_.GetCurrState()->Update(dt);
 
-    if (IsPaused())
-        dt = 0.0f;
+    g_UiGame.Update(dt);
 
-    g_UiGame.Update();
+    //if (IsPaused())
+    //    dt = 0.0f;
+
     g_AIPathFinding.Update();
 
 
@@ -488,7 +489,7 @@ void Game::ReadGameInitParams(const char* filepath, GameInit& params)
 
     FILE* fp = fopen(filepath, "r");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogFatal(LOG, ERR_OPEN_FILE, filepath);
 
     int count = 0;
     char buf[128];
@@ -720,7 +721,7 @@ void Game::LoadLevelMetadata(const char* filepath, char(*outMapPath)[128])
     char buf[128];
     FILE* fp = fopen(filepath, "r");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogFatal(LOG, ERR_OPEN_FILE, filepath);
 
 
     fgets(buf, sizeof(buf), fp);

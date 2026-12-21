@@ -73,7 +73,7 @@ void Font::ReadFontDataFromFile(const char* filepath)
 
     FILE* fp = fopen(filepath, "r");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogFatal(LOG, ERR_OPEN_FILE, filepath);
 
     int count = 0;
     int imageWidth = 0;

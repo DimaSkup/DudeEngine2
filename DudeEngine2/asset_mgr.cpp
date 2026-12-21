@@ -31,7 +31,12 @@ static TexID s_LastTexId = 0;
 static AnimID s_LastAnimId = 0;
 static SoundID s_LastSoundId = 0;
 
-static const char* s_InvalidWpnName = "invalid_wpn";
+static const char* s_InvalidWpnName            = "invalid_wpn";
+
+static const char* ERR_LOAD_RESOURCE_FROM_FILE = "can't load a resource '%s' from file: %s";
+static const char* ERR_NO_RESOURCE_BY_ID       = "no resource by id: %d";
+static const char* ERR_NO_RESOURCE_BY_NAME     = "no resource by name: %s";
+static const char* ERR_ALREADY_HAS_RESOURCE    = "already has a resource by name: %s";
 
 //---------------------------------------------------------
 // global instance
@@ -105,10 +110,6 @@ void AssetMgr::ClearData()
     for (char* path : texPaths_)
         SafeDeleteArr(path);
 
-    // release names of animations 
-    for (char* animName : animNames_)
-        SafeDeleteArr(animName);
-
     // release all the sounds
     for (Sound* pSound : sounds_)
         SafeDelete(pSound);
@@ -181,10 +182,7 @@ void AssetMgr::LoadTextures(const char* filePath, const eAssetAttr attrMask)
 
     FILE* fp = fopen(filePath, "r");
     if (!fp)
-    {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filePath);
-        return;
-    }
+        LogFatal(LOG, ERR_OPEN_FILE, filePath);
 
     char buf[128];
     char texName[MAX_LEN_TEX_NAME];
@@ -261,7 +259,7 @@ void AssetMgr::SaveTexturesHelper(const char* filepath, const eAssetAttr attrMas
     FILE* fp = fopen(filepath, "w");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return;
     }
 
@@ -295,7 +293,7 @@ void AssetMgr::SaveSoundsHelper(const char* filepath, const eAssetAttr attrMask)
     FILE* fp = fopen(filepath, "w");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return;
     }
 
@@ -319,9 +317,6 @@ void AssetMgr::SaveSoundsHelper(const char* filepath, const eAssetAttr attrMask)
     }
 
     fputc('}', fp);
-
-    //DumpSounds();
-
     fclose(fp);
 }
 
@@ -386,10 +381,10 @@ TexID AssetMgr::LoadTexture(const char* texName, const char* filePath)
     }
     
     // load texture from file
-    Texture* pTex = LoadTexture(filePath);
+    Texture* pTex = LoadTextureFromFile(filePath);
     if (!pTex)
     {
-        LogErr(LOG, "can't load a texture (%s) from file (%s)", texName, filePath);
+        LogErr(LOG, ERR_LOAD_RESOURCE_FROM_FILE, texName, filePath);
         return INVALID_TEX_ID;
     }
 
@@ -420,7 +415,7 @@ TexID AssetMgr::LoadTexture(const char* texName, const char* filePath)
 //---------------------------------------------------------
 // Desc:  load a new texture from a file
 //---------------------------------------------------------
-Texture* AssetMgr::LoadTexture(const char* filepath)
+Texture* AssetMgr::LoadTextureFromFile(const char* filepath)
 {
     assert(filepath && filepath[0] != '\0');
 
@@ -428,7 +423,6 @@ Texture* AssetMgr::LoadTexture(const char* filepath)
     upng_t* pPngTex = upng_new_from_file(filepath);
     if (!pPngTex)
     {
-        LogErr(LOG, "can't load a texture from file: %s", filepath);
         return nullptr;
     }
 
@@ -500,7 +494,7 @@ Texture* AssetMgr::LoadTexture(const char* filepath)
     const uint bytesPerPixel = 4;
     if (!UpdateTexture(pTex, NULL, pixels, texWidth * bytesPerPixel))
     {
-        LogErr(LOG, "can't update a texture (during loading of file: %s)", filepath);
+        LogErr(LOG, "can't update a texture", filepath);
         upng_free(pPngTex);
         DestroyTexture(pTex);
         return nullptr;
@@ -597,7 +591,7 @@ index AssetMgr::GetTexIdx(const TexID texId) const
     if (texIds_.is_valid_index(idx))
         return idx;
     
-    LogErr(LOG, "no texture by id: %d", (int)texId);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_ID, (int)texId);
     return 0;
 }
 
@@ -614,7 +608,7 @@ index AssetMgr::GetTexIdx(const char* texName) const
             return i;
     }
 
-    LogErr(LOG, "no texture by name: %s", texName);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_NAME, texName);
     return 0;
 }
 
@@ -651,7 +645,7 @@ Vec2i AssetMgr::GetTexSize(const TexID id) const
 
 //---------------------------------------------------------
 // (static method)
-// Desc:  just init a new animation object and return it (no storing in the mgr yet)
+// Desc:  just init a new animation object and return it (NOT STORING in the mgr)
 //---------------------------------------------------------
 Animation AssetMgr::InitAnim(TexID texId, uint16 speed, uint8 numFrames, bool bLooped)
 {
@@ -686,7 +680,7 @@ AnimID AssetMgr::AddAnim(
 
     if (HasAnimByName(name))
     {
-        LogErr(LOG, "already has anim by name: %s", name);
+        LogErr(LOG, ERR_ALREADY_HAS_RESOURCE, name);
         return INVALID_ANIM_ID;
     }
 
@@ -699,10 +693,9 @@ AnimID AssetMgr::AddAnim(
     animations_.push_back(Animation{ id, texId, speed, numFrames, bLooped, bPlayedOnce });
 
     // name
-    const size_t len = strlen(name);
-    char* animName = new char[len + 1];
-    strcpy(animName, name);
-    animNames_.push_back(animName);
+    animNames_.push_back(AnimName());
+    char* animName = animNames_.back().name;
+    snprintf(animName, MAX_LEN_ANIM_NAME, "%s", name);
 
     return id;
 }
@@ -716,14 +709,14 @@ void AssetMgr::SaveAnimations(const char* filepath)
 
     FILE* fp = fopen(filepath, "w");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogFatal(LOG, ERR_OPEN_FILE, filepath);
 
     // start from 1 because we don't save the "dummy" animation by index 0
     for (index i = 1; i < animations_.size(); ++i)
     {
         fprintf(fp, "animation {\n");
 
-        fprintf(fp, "\tname        %s\n", animNames_[i]);
+        fprintf(fp, "\tname        %s\n", animNames_[i].name);
         fprintf(fp, "\ttexture     %s\n", GetTexName(animations_[i].texId));
         fprintf(fp, "\tspeed_ms    %d\n", animations_[i].speed);
         fprintf(fp, "\tnum_frames  %d\n", animations_[i].numFrames);
@@ -744,7 +737,7 @@ void AssetMgr::LoadAnimations(const char* filepath)
 
     FILE* fp = fopen(filepath, "r");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogFatal(LOG, ERR_OPEN_FILE, filepath);
 
     char buf[128];
     int count = 0;
@@ -755,7 +748,8 @@ void AssetMgr::LoadAnimations(const char* filepath)
         if (buf[0] != 'a')
             continue;
 
-        char animName[32];
+
+        char animName[64];
         char texName[MAX_LEN_TEX_NAME];
         int speedMs = 0;
         int numFrames = 0;
@@ -766,6 +760,7 @@ void AssetMgr::LoadAnimations(const char* filepath)
 
         count = fscanf(fp, "\tname %s\n", animName);
         assert(count == 1);
+        assert(strlen(animName) < MAX_LEN_ANIM_NAME);
 
         count = fscanf(fp, "\ttexture %s\n", texName);
         assert(count == 1);
@@ -790,7 +785,7 @@ void AssetMgr::LoadAnimations(const char* filepath)
 //---------------------------------------------------------
 const char* AssetMgr::GetAnimName(const AnimID id) const
 {
-    return animNames_[GetAnimIdx(id)];
+    return animNames_[GetAnimIdx(id)].name;
 }
 
 //---------------------------------------------------------
@@ -822,7 +817,7 @@ index AssetMgr::GetAnimIdx(const AnimID id) const
     if (idx > 0 && idx < animIds_.size() && animIds_[idx] == id)
         return idx;
 
-    LogErr(LOG, "no anim by id: %d", (int)id);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_ID, (int)id);
     return 0;
 }
 
@@ -835,14 +830,11 @@ index AssetMgr::GetAnimIdx(const char* animName) const
     // start from 1 because at 0 we have the "dummy" animation
     for (index i = 1; i < animNames_.size(); ++i)
     {
-        const char* name = animNames_[i];
-        assert(name && name[0] != '\0');
-
-        if (strcmp(name, animName) == 0)
+        if (strcmp(animNames_[i].name, animName) == 0)
             return i;
     }
 
-    LogErr(LOG, "no anim by name: %s", animName);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_NAME, animName);
     return INVALID_ANIM_ID;
 }
 
@@ -853,13 +845,11 @@ bool AssetMgr::HasAnimByName(const char* animName) const
 {
     assert(animName && animName[0] != '\0');
 
-    for (const char* name : animNames_)
+    for (const AnimName& data : animNames_)
     {
-        assert(name && name[0] != '\0');
-        if (strcmp(name, animName) == 0)
+        if (strcmp(data.name, animName) == 0)
             return true;
     }
-
     return false;
 }
 
@@ -878,7 +868,7 @@ void AssetMgr::LoadSounds(const char* filepath, const eAssetAttr attrMask)
     FILE* fp = fopen(filepath, "r");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return;
     }
 
@@ -895,12 +885,7 @@ void AssetMgr::LoadSounds(const char* filepath, const eAssetAttr attrMask)
             break;
     }
 
-    if (strncmp(buf, "sounds", 6) != 0)
-    {
-        LogErr(LOG, "sounds decl is expected, but got %s\nfor a file: %s", buf, path);
-        fclose(fp);
-        return;
-    }
+    assert(strncmp(buf, "sounds", 6) == 0);
 
     // read sounds declarations 
     while (fgets(buf, sizeof(buf), fp))
@@ -910,11 +895,7 @@ void AssetMgr::LoadSounds(const char* filepath, const eAssetAttr attrMask)
             break;
 
         count = sscanf(buf, "\t%s %s %f", name, path, &volume);
-        if (count != 3)
-        {
-            LogErr(LOG, "can't get sound decl from a line: %s", buf);
-            continue;
-        }
+        assert(count == 3);
 
         const SoundID id = LoadSound(name, path);
         if (id == INVALID_SOUND_ID)
@@ -1052,7 +1033,7 @@ index AssetMgr::GetSoundIdx(const SoundID id) const
     if (i > 0 && i < soundIds_.size() && soundIds_[i] == id)
         return i;
 
-    LogErr(LOG, "no sound by id: %d", (int)id);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_ID, (int)id);
     return 0;
 }
 
@@ -1075,7 +1056,7 @@ index AssetMgr::GetSoundIdx(const char* soundName) const
             return i;
     }
 
-    LogErr(LOG, "no sound by name: %s", soundName);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_NAME, soundName);
     return 0;
 }
 
@@ -1097,7 +1078,7 @@ bool AssetMgr::LoadWeapons(const char* filepath)
     FILE* fp = fopen(filepath, "r");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return false;
     }
 
@@ -1207,7 +1188,7 @@ const WeaponID AssetMgr::GetWpnIdByName(const char* name) const
             return (WeaponID)i;
     }
 
-    LogErr(LOG, "no weapon by name: %s", name);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_NAME, name);
     return (WeaponID)(-1);
 }
 
@@ -1229,17 +1210,9 @@ const char* AssetMgr::GetWpnNameById(const WeaponID id) const
 //---------------------------------------------------------
 void AssetMgr::SetWpnCooldownSec(const WeaponID id, const float sec)
 {
-    if (sec <= 0)
-    {
-        LogErr(LOG, "invalid weapon's cooldown (%.2f)", sec);
-        return;
-    }
-    if (id >= numWeapons_)
-    {
-        LogErr(LOG, "invalid weapon id (%d)", (int)id);
-        return;
-    }
-
+    assert(sec >= 0.0f);
+    assert(id < numWeapons_);
+    
     weapons_[id].cooldownSec = sec;
 }
 
@@ -1248,16 +1221,8 @@ void AssetMgr::SetWpnCooldownSec(const WeaponID id, const float sec)
 //---------------------------------------------------------
 void AssetMgr::SetWpnAttackRadius(const WeaponID id, const int r)
 {
-    if (id >= numWeapons_)
-    {
-        LogErr(LOG, "invalid weapon id (%d)", (int)id);
-        return;
-    }
-    if (r <= 0 || r >= UINT16_MAX)
-    {
-        LogErr(LOG, "radius is out of range [0, %d]: %d", UINT16_MAX, r);
-        return;
-    }
+    assert(id < numWeapons_);
+    assert(r > 0 && r < UINT16_MAX);
 
     weapons_[id].attackRadius = (uint16)r;
 }
@@ -1267,16 +1232,8 @@ void AssetMgr::SetWpnAttackRadius(const WeaponID id, const int r)
 //---------------------------------------------------------
 void AssetMgr::SetWpnDamage(const WeaponID id, int damage)
 {
-    if (id >= numWeapons_)
-    {
-        LogErr(LOG, "invalid weapon id (%d)", (int)id);
-        return;
-    }
-    if (damage <= 0 || damage >= UINT8_MAX)
-    {
-        LogErr(LOG, "damage is out of range [0, 255]: %d", damage);
-        return;
-    }
+    assert(id < numWeapons_);
+    assert(damage > 0 && damage < UINT8_MAX);
 
     weapons_[id].damage = (uint8)damage;
 }
@@ -1313,7 +1270,7 @@ void AssetMgr::DumpAnimations() const
     {
         const Animation& a = animations_[i];
 
-        printf("\t[%d] anim (id: %d,  name: %s)\n", (int)i, animIds_[i], animNames_[i]);
+        printf("\t[%d] anim (id: %d,  name: %s)\n", (int)i, animIds_[i], animNames_[i].name);
         printf("\t\ttexture:   (id: %d,  name: %s)\n", a.texId, GetTexName(a.texId));
         printf("\t\tspeed_ms:   %d\n", (int)a.speed);
         printf("\t\tnum_frames: %d\n", (int)a.numFrames);

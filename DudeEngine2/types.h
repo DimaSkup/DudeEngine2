@@ -36,6 +36,11 @@ struct TextureName
     char name[MAX_LEN_TEX_NAME];
 };
 
+struct AnimName
+{
+    char name[MAX_LEN_ANIM_NAME];
+};
+
 struct SoundName
 {
     char name[MAX_LEN_SOUND_NAME];

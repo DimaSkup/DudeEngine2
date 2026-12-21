@@ -30,6 +30,7 @@
 #include "entity_mgr.h"
 #include "components/sprite.h"
 #include "math_helpers.h"
+#include "camera.h"
 #include <assert.h>
 
 
@@ -58,7 +59,6 @@ struct MenuInitParams
     TexID texIdBtnHover;
     TexID texIdBtnDown;
 
-    TexID texIdMouseCursor;
     TexID texIdMenuBg;
     TexID texIdMenuBackpanel;
 
@@ -92,7 +92,6 @@ GameStateMenu::GameStateMenu() :
     texIdHover_(INVALID_TEX_ID),
     texIdDown_(INVALID_TEX_ID),
     texIdMenuBg_(INVALID_TEX_ID),
-    texIdMouseCursor_(INVALID_TEX_ID),
     btnTextShadowOffsetX_(-1),
     btnTextShadowOffsetY_(-1)
 {
@@ -122,7 +121,6 @@ void GameStateMenu::Init()
     texIdUp_                 = initParams.texIdBtnUp;
     texIdHover_              = initParams.texIdBtnHover;
     texIdDown_               = initParams.texIdBtnDown;
-    texIdMouseCursor_        = initParams.texIdMouseCursor;
     texIdMenuBg_             = initParams.texIdMenuBg;
 
     
@@ -145,6 +143,7 @@ void GameStateMenu::Init()
     pBackpanelEntt_ = g_EnttMgr.AddEntt("game_menu_backpanel", LAYER_UI);
                   pBackpanelEntt_->AddComponent<Transform>(backpanelPos, backpanelSz, NO_SCALE);
     Sprite& spr = pBackpanelEntt_->AddComponent<Sprite>(backpanelAnim, FIXED_ON_SCREEN);
+    spr.SetShow(false);     // we will draw it manually
 
     // setup a size of a single frame
     const Vec2i texSz = g_AssetMgr.GetTexSize(initParams.texIdMenuBackpanel);
@@ -291,9 +290,8 @@ void GameStateMenu::OnEnter()
     g_Render.SetFullscreen(true);
     g_Render.ShowSysCursor(false);
     g_GameData.wndSize = g_Render.GetWndSize();
-    g_GameData.viewportTopLeft = { 0,0 };
+    g_GameData.viewportPos = { 0,0 };
     g_Text.ClearFadedTexts();
-
     //g_AssetMgr.PlaySound("menu_background");
 }
 
@@ -368,12 +366,12 @@ void GameStateMenu::Render()
     pTex = g_AssetMgr.GetTex(pSpr->GetTexId());
 
     g_Render.DrawRect(pTex,
-        pSpr->GetSrcRect(),
-        pSpr->GetDstRect(),
-        COLOR_WHITE,
-        NO_FLIP,
-        NO_ROTATION_CENTER,
-        NO_ROTATION);
+                      pSpr->GetSrcRect(),
+                      pSpr->GetDstRect(),
+                      COLOR_WHITE,
+                      NO_FLIP,
+                      NO_ROTATION_CENTER,
+                      NO_ROTATION);
 
     //-----------------------
     // draw buttons
@@ -447,17 +445,16 @@ void GameStateMenu::RegButton(
 void GameStateMenu::UpdateButton(Button& btn)
 {
     const Mouse& m = GetMouseState();
-    const Vec2i mousePos = { m.px, m.py };
     const Vec2i textOffsetWhenPressBtn = { 0, 0 };
 
     switch (btn.state)
     {
         case BTN_STATE_DEFAULT:
         {
-            if (IsWithinButton(btn, mousePos))
+            if (IsWithinButton(btn, Vec2i(m.px, m.py) ))
             {
                 btn.state = BTN_STATE_HOVERED;
-
+                
                 if (btn.onHover)
                     g_EventMgr.PostEvent(btn.onHover, NO_DELAY, &btn.onHoverData);
             }
@@ -466,10 +463,8 @@ void GameStateMenu::UpdateButton(Button& btn)
 
         case BTN_STATE_HOVERED:
         {
-            if (!IsWithinButton(btn, mousePos))
-            {
+            if (!IsWithinButton(btn, Vec2i(m.px, m.py) ))
                 btn.state = BTN_STATE_DEFAULT;
-            }
 
             else if (m.button[MOUSE_L].bPressed || m.button[MOUSE_L].bDown)
                 btn.state = BTN_STATE_CLICK;
@@ -504,19 +499,6 @@ void GameStateMenu::UpdateButton(Button& btn)
 
             if (btn.onRelease)
                 g_EventMgr.PostEvent(btn.onRelease, NO_DELAY, &btn.onReleaseData);
-
-
-#if 0
-            if (btn.onRelease)
-            {
-                if (strcmp(btn.key, "$quit") == 0)
-                {
-                    const float delaySec = 0.0f;
-                    g_EventMgr.PostEvent("MENU_BTN_RELEASED", NO_DELAY, NO_ADDITIONAL_DATA);
-                    g_EventMgr.PostEvent(btn.onRelease, delaySec, NO_ADDITIONAL_DATA);
-                }
-            }
-#endif
                 
             break;
         }
@@ -561,7 +543,7 @@ void ReadInitParams(const char* filepath, MenuInitParams* pParams)
 
     FILE* fp = fopen(filepath, "r");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogFatal(LOG, ERR_OPEN_FILE, filepath);
 
     memset(pParams, 0, sizeof(*pParams));
 
@@ -590,10 +572,6 @@ void ReadInitParams(const char* filepath, MenuInitParams* pParams)
     FileReadStr(fp, "tex_backpanel", value);
     pParams->texIdMenuBackpanel = g_AssetMgr.GetTexId(value);
     assert(pParams->texIdMenuBackpanel != INVALID_TEX_ID);
-
-    FileReadStr(fp, "tex_mouse_cursor", value);
-    pParams->texIdMouseCursor = g_AssetMgr.GetTexId(value);
-    assert(pParams->texIdMouseCursor != INVALID_TEX_ID);
     
     FileReadStr(fp, "tex_bg", value);
     pParams->texIdMenuBg = g_AssetMgr.GetTexId(value);

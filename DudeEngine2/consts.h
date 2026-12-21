@@ -28,6 +28,7 @@ constexpr int MAX_CHILD_ENTTS             = 4;      // is used in the Hierarchy 
 constexpr int MAX_LEN_GAME_LVL_NAME       = 32;
 constexpr int MAX_NUM_SELECTED_ENTTS      = 16;     // max number of entities which can be selected at the same time in the editor
 constexpr int MAX_NUM_HIDDEN_ENTTS        = 16;
+constexpr int MAX_LEN_ANIM_NAME           = 16;
 
 constexpr int NUM_ALL_WEAPONS = 8;          // limit for number of all the weapons
 
@@ -55,7 +56,6 @@ static const char defaultLevelName[]     = "sandbox";
 static const char pathToAssetsDir[]      = "assets/";
 static const char pathToMapsDir[]        = "assets/maps/";
 static const char pathToImgDir[]         = "assets/images/";
-//static const char pathToLevelsDir[]      = "assets/levels/";
 static const char pathToImgTilemapsDir[] = "assets/images/maps/";
 static const char pathToScriptsDir[]     = "assets/scripts/";
 
@@ -65,7 +65,7 @@ static const char pathToScriptsDir[]     = "assets/scripts/";
 static const char ERR_INV_FILE[]   = "you've opened a wrong file";
 static const char ERR_EMPTY_NAME[] = "empty name";
 static const char ERR_EMPTY_PATH[] = "empty path";
-static const char ERR_OPEN_FILE[]  = "can't open a file: ";
+static const char ERR_OPEN_FILE[]  = "can't open a file: %s";
 static const char ERR_EMPTY_STR[]  = "empty str";
 static const char ERR_EMPTY_KEY[]  = "empty key";
 

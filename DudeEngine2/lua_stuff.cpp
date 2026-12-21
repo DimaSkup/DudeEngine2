@@ -81,7 +81,7 @@ void LoadLuaScripts()
 
     FILE* fp = fopen(path, "r");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filename);
+        LogFatal(LOG, ERR_OPEN_FILE, filename);
 
     // skip comments section
     while (fgets(buf, sizeof(buf), fp))
@@ -91,8 +91,8 @@ void LoadLuaScripts()
     }
 
     // make sure that we're reading the proper file
-    if (strncmp(buf, "scripts", 7) != 0)
-        LogFatal(LOG, "read some wrong file");
+    assert(strncmp(buf, "scripts", 7) == 0);
+
 
     while (fgets(buf, sizeof(buf), fp))
     {

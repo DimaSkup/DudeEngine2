@@ -309,7 +309,7 @@ void Map::SaveMapAs(const char* filepath)
     FILE* fp = fopen(filepath, "w");
     if (!fp)
     {
-        LogErr(LOG, "%s%s\n\tdid you forget to create a map? or you can save map as...", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return;
     }
 
@@ -321,8 +321,6 @@ void Map::SaveMapAs(const char* filepath)
 
     fclose(fp);
     LogMsg(LOG, "map is saved into file: %s", filepath);
-
-    //LoadMap(filepath);
 }
 
 //---------------------------------------------------------
@@ -542,7 +540,7 @@ void Map::LoadMap(const char* filePath)
     FILE* fp = fopen(filePath, "r");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filePath);
+        LogErr(LOG, ERR_OPEN_FILE, filePath);
         return;
     }
 

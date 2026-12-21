@@ -142,7 +142,7 @@ void SavePrefabs()
     EntitySaveLoad saver;
     FILE* fp = fopen(filepath, "w");
     if (!fp)
-        LogFatal(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogFatal(LOG, ERR_OPEN_FILE, filepath);
 
     fputs(";===============================================\n", fp);
     fputs("; declare prefabs here\n", fp);
@@ -170,7 +170,7 @@ void LoadPrefabs()
     FILE* fp = fopen(filepath, "r");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return;
     }
 

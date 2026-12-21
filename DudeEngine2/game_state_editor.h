@@ -24,6 +24,7 @@
 // forward declaration (pointer use only)
 class UI_Editor;
 class ImGuiLayer;
+class DbgRender;
 
 //-----------------------------------------------
 
@@ -54,6 +55,7 @@ private:
 private:
     UI_Editor* pUiEditor_;
     ImGuiLayer* pImGuiLayer_;
+    DbgRender* pDbgRender_;
 
     // we can hide an entity when select it and press H;
     // to show back all the hidden entts we need to press Alt+H;

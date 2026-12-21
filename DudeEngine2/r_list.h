@@ -72,6 +72,7 @@ void PushItemToRenderList(
     const eRendererFlip flipMode,
     const int8 zIndex);
 
-void R_PushVisibleEnttsToRender();
+void R_CollectRenderItemsTextures(const eLayerType layer);
+void R_PushSceneToRender();
 
 #endif

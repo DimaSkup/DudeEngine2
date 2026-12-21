@@ -23,7 +23,7 @@ struct EditorState
 
     uint32 bGrabbingEntt            : 1;        // are we currently moving the selected entities
     uint32 bSceneViewportHovered    : 1;        // is the scene viewport currently hovered by mouse?
-    uint32 bNoClipMode              : 1;        // camera free fly (not sticked to the player)
+    //uint32 bNoClipMode              : 1;        // camera free fly (not sticked to the player)
     uint32 bOpenedModalWnd          : 1;        // some editor's modal window is opened, so we want to block any actions outside this window (changing tilemaps, picking another entts, etc.)
 
     uint16 hoveredMapCellIdxX;                  // index of map's cell by X and Y

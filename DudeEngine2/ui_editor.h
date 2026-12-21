@@ -75,8 +75,11 @@ public:
     void            SetGrabbingEntt(const bool onOff);
 
     bool            IsSceneViewportHovered() const;
+
+#if 0
     void            ToggleCameraNoClip() const;
     bool            IsCameraNoClip() const;
+#endif
                     
     bool            IsAnyModalWndOpened() const;
 

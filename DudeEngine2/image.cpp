@@ -334,14 +334,14 @@ uint8* LoadBmpData(
     FILE* fp = fopen(filepath, "rb");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return nullptr;
     }
 
     retCode = fread(&fileHeader, sizeof(BMPFileHeader), 1, fp);
     if (retCode != 1)
     {
-        LogErr(LOG, "error reading a bitmap file header: %s", filepath);
+        LogErr(LOG, "err read a file header: %s", filepath);
         fclose(fp);
         return nullptr;
     }
@@ -357,7 +357,7 @@ uint8* LoadBmpData(
     retCode = fread(&infoHeader, sizeof(BMPInfoHeader), 1, fp);
     if (retCode != 1)
     {
-        LogErr(LOG, "error reading a bitmap info header: %s", filepath);
+        LogErr(LOG, "err read an info header: %s", filepath);
         fclose(fp);
         return nullptr;
     }
@@ -570,7 +570,7 @@ bool Image::SaveAsBMP(const char* filepath) const
     FILE* fp = fopen(filepath, "wb");
     if (!fp)
     {
-        LogErr(LOG, "%s%s", ERR_OPEN_FILE, filepath);
+        LogErr(LOG, ERR_OPEN_FILE, filepath);
         return false;
     }
 

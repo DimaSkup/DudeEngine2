@@ -485,6 +485,13 @@ void Sprite::SetSrcRectSize(const Vec2i sz)
     srcRect_.y1 = srcRect_.y0 + sz.h;
 }
 
+void Sprite::SetSrcRectSize(const int w, const int h)
+{
+    assert(w > 0 && h > 0);
+    srcRect_.x1 = srcRect_.x0 + w;
+    srcRect_.y1 = srcRect_.y0 + h;
+}
+
 //-----------------------------------------------------
 // setup z-index of sprite (setup the rendering order within LAYER_GND_DECAL and LAYER_UI)
 //-----------------------------------------------------
@@ -511,6 +518,13 @@ void Sprite::SetSrcRectPos(const Vec2i p)
 
     if (sz.w > 0 && sz.h > 0)
         SetSrcRectSize(sz);
+}
+
+//-----------------------------------------------------
+
+void Sprite::SetSrcRectPos(const int x, const int y)
+{
+    SetSrcRectPos(Vec2i(x, y));
 }
 
 //-----------------------------------------------------

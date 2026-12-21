@@ -19,6 +19,9 @@
 #include "r_main.h"
 #include "macros.h"
 
+#include "collision.h"
+#include "frustum_cull.h"
+
 #include "components/transform.h"
 #include "components/sprite.h"
 #include "components/health.h"
@@ -38,7 +41,8 @@ UI_Game g_UiGame;
 //---------------------------------------------------------
 // default constructor
 //---------------------------------------------------------
-UI_Game::UI_Game()
+UI_Game::UI_Game() :
+    currCursorType_(MOUSE_TYPE_DEFAULT)
 {
     memset(mouseCursors_, 0, sizeof(mouseCursors_));
 }
@@ -48,6 +52,9 @@ UI_Game::UI_Game()
 //---------------------------------------------------------
 void UI_Game::Init()
 {
+    //-----------------------
+    // cache in-game UI items
+    //-----------------------
     const char* items[] = {
         "ui_bar_player_main",
         "ui_bar_player_statues",
@@ -67,37 +74,74 @@ void UI_Game::Init()
     }
     
 
+    //-----------------------
+    // init all types of mouse cursors
+    //-----------------------
     const char* cursorTexNames[] = {
-        "ui_mouse_cursor",
+        "ui_mouse_cursor_default",
         "ui_mouse_cursor_writing",
+        "ui_mouse_cursor_sword"
     };
 
     const TexID texIdDefault = g_AssetMgr.GetTexId(cursorTexNames[0]);
     const TexID texIdWriting = g_AssetMgr.GetTexId(cursorTexNames[1]);
+    const TexID texIdSword   = g_AssetMgr.GetTexId(cursorTexNames[2]);
 
     Entity* pEntt = nullptr;
-    Transform* t = nullptr;
-    Sprite* pSpr = nullptr;
+    Transform*  t = nullptr;
+    Sprite*  pSpr = nullptr;
+
+    //-------------------------------------------
 
     pEntt = g_EnttMgr.AddEntt("mouse_cursor_default", LAYER_UI);
     mouseCursors_[MOUSE_TYPE_DEFAULT] = pEntt->GetId();
-    t    = &pEntt->AddComponent<Transform>(Vec2(0,0), Vec2i(34,46), 2);
-    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, !FIXED_ON_SCREEN);
+    t    = &pEntt->AddComponent<Transform>(Vec2(0,0), Vec2i(34,46), NO_SCALE);
+    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, FIXED_ON_SCREEN);
 
-    pSpr->SetShow(false);
-    pSpr->SetSrcRectPos({ 0, 0 });
-    pSpr->SetSrcRectSize(t->GetLocalSize());
+    pSpr->SetShow(false);           // we will render it manually
+    pSpr->SetSrcRectPos(0, 0);
+    pSpr->SetSrcRectSize(34, 46);
 
+    //-------------------------------------------
 
+    pEntt = g_EnttMgr.AddEntt("mouse_cursor_pressed", LAYER_UI);
+    mouseCursors_[MOUSE_TYPE_PRESSED] = pEntt->GetId();
+    t    = &pEntt->AddComponent<Transform>(Vec2(0, 0), Vec2i(35, 46), NO_SCALE);
+    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, FIXED_ON_SCREEN);
 
-    pEntt = g_EnttMgr.AddEntt("mouse_cursor_move_finger", LAYER_UI);
-    mouseCursors_[MOUSE_TYPE_MOVE_FINGER] = pEntt->GetId();
-    t    = &pEntt->AddComponent<Transform>(Vec2(0, 0), Vec2i(35, 46), 2);
-    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, !FIXED_ON_SCREEN);
+    pSpr->SetShow(false);           // we will render it manually
+    pSpr->SetSrcRectPos(34, 0);
+    pSpr->SetSrcRectSize(35, 46);
 
-    pSpr->SetShow(false);
-    pSpr->SetSrcRectPos({ 34, 0 });
-    pSpr->SetSrcRectSize(t->GetLocalSize());
+    //-------------------------------------------
+
+    pEntt = g_EnttMgr.AddEntt("mouse_cursor_writing", LAYER_UI);
+    mouseCursors_[MOUSE_TYPE_WRITING] = pEntt->GetId();
+
+    const int frameTimeMs = 100;
+    const int numFrames = 3;
+
+    const Animation anim = g_AssetMgr.InitAnim(texIdWriting, frameTimeMs, numFrames, LOOPED_ANIM);
+    const Vec2i    texSz = g_AssetMgr.GetTexSize(texIdWriting);
+
+    const Vec2i frameSz = { texSz.w / numFrames, texSz.h };
+
+    t    = &pEntt->AddComponent<Transform>(Vec2(0, 0), frameSz, NO_SCALE);
+    pSpr = &pEntt->AddComponent<Sprite>(anim, FIXED_ON_SCREEN);
+
+    pSpr->SetShow(false);           // we will render it manually
+    pSpr->SetSrcRectSize(frameSz);
+
+    //-------------------------------------------
+
+    pEntt = g_EnttMgr.AddEntt("mouse_cursor_sword", LAYER_UI);
+    mouseCursors_[MOUSE_TYPE_SWORD] = pEntt->GetId();
+
+            pEntt->AddComponent<Transform>(Vec2(0, 0), Vec2i(37, 37), NO_SCALE);
+    pSpr = &pEntt->AddComponent<Sprite>(texIdSword, FIXED_ON_SCREEN);
+    
+    pSpr->SetShow(false);           // we will render it manually
+    pSpr->SetSrcRectSize(37, 37);
 }
 
 //*****************************************************************************
@@ -107,11 +151,13 @@ void UI_Game::Init()
 //*****************************************************************************
 
 //---------------------------------------------------------
-// update UI elements over the time
+// Desc:  update UI elements over the time
+// Args:  dt - delta time
 //---------------------------------------------------------
-void UI_Game::Update()
+void UI_Game::Update(const float dt)
 {
     UpdatePlayerHpBar();
+    UpdateMouseCursor(dt);
 }
 
 //---------------------------------------------------------
@@ -139,6 +185,59 @@ void UI_Game::UpdatePlayerHpBar()
 #endif
 }
 
+//---------------------------------------------------------
+// update position and state of the mouse cursor (image)
+//---------------------------------------------------------
+void UI_Game::UpdateMouseCursor(const float dt)
+{
+    const Mouse& m = GetMouseState();
+    const bool bMousePressed = m.button[MOUSE_L].bPressed || m.button[MOUSE_L].bDown;
+    const bool bHoverEnemy = IsMouseHoverAnyEnemy(m.px, m.py);
+
+    switch (currCursorType_)
+    {
+        case MOUSE_TYPE_DEFAULT:
+        {
+            if (bHoverEnemy)
+                currCursorType_ = MOUSE_TYPE_SWORD;
+
+            else if (bMousePressed)
+                currCursorType_ = MOUSE_TYPE_PRESSED;
+            break;
+        }
+        case MOUSE_TYPE_PRESSED:
+        {
+            if (!bMousePressed)
+                currCursorType_ = MOUSE_TYPE_DEFAULT;
+            break;
+        }
+        case MOUSE_TYPE_SWORD:
+        {
+            if (!bHoverEnemy)
+                currCursorType_ = MOUSE_TYPE_DEFAULT;
+            break;
+        }
+    }
+
+    // update cursor's animation
+    Entity* pCursor = g_EnttMgr.GetEntt(mouseCursors_[currCursorType_]);
+    Transform* t = pCursor->GetComponent<Transform>();
+    Sprite* pSpr = pCursor->GetComponent<Sprite>();
+    assert(pSpr);
+
+    t->SetPos((float)m.px, (float)m.py);
+    pSpr->Update(dt);
+}
+
+//---------------------------------------------------------
+// setup a current type of the mouse cursor
+//---------------------------------------------------------
+void UI_Game::SetMouseCursorType(const eMouseCursorType type)
+{
+    assert(type >= 0 && type < NUM_MOUSE_CURSOR_TYPES);
+    currCursorType_ = type;
+}
+
 
 //*****************************************************************************
 // 
@@ -149,13 +248,14 @@ void UI_Game::UpdatePlayerHpBar()
 //---------------------------------------------------------
 // render UI elements when we are in the game
 //---------------------------------------------------------
-void UI_Game::RenderSceneUI()
+void UI_Game::PushSceneUiToRender()
 {
     for (index i = 0; i < uiItems_.size(); ++i)
     {
         Entity* pEntt = g_EnttMgr.GetEntt(uiItems_[i]);
         Sprite* pSpr = pEntt->GetComponent<Sprite>();
         assert(pSpr);
+        assert(pSpr->GetTexId() != INVALID_TEX_ID);
 
         pSpr->SetShow(true);
         pSpr->Render();
@@ -168,19 +268,43 @@ void UI_Game::RenderSceneUI()
 //---------------------------------------------------------
 void UI_Game::RenderMouseCursor()
 {
-    const EntityID enttId = mouseCursors_[MOUSE_TYPE_DEFAULT];
-    const Entity* pCursor = g_EnttMgr.GetEntt(enttId);
-
-    const Transform* t = pCursor->GetComponent<Transform>();
-    const Sprite* pSpr = pCursor->GetComponent<Sprite>();
+    const Entity* pCursor = g_EnttMgr.GetEntt(mouseCursors_[currCursorType_]);
+    const Sprite*    pSpr = pCursor->GetComponent<Sprite>();
     assert(pSpr);
 
+    Texture* pTex = g_AssetMgr.GetTex(pSpr->GetTexId());
+    Recti     dst = pSpr->GetDstRect();
 
-    Texture*        tex = g_AssetMgr.GetTex(pSpr->GetTexId());
-    const Vec2i size = t->GetLocalSize();
-    const Recti srcRect = pSpr->GetSrcRect();
-    const Mouse&      m = GetMouseState();
-    const Recti dstRect = { m.px, m.px + size.w, m.py, m.py + size.h };
+    // hacky-fucky offset up
+    if (currCursorType_ == MOUSE_TYPE_WRITING)
+    {
+        int offsetY = (int)((dst.x1 - dst.x0) * 0.7f);
+        dst.y0 -= offsetY;
+        dst.y1 -= offsetY;
+    }
 
-    g_Render.DrawRect(tex, srcRect, dstRect, COLOR_WHITE, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
+    g_Render.DrawRect(pTex, 
+                      pSpr->GetSrcRect(),       // which part of texture to take
+                      dst,                      // where to render on the screen
+                      COLOR_WHITE,
+                      NO_FLIP, 
+                      NO_ROTATION_CENTER, 
+                      NO_ROTATION);
+}
+
+//---------------------------------------------------------
+// return true if mouse hovering any enemy
+//---------------------------------------------------------
+bool UI_Game::IsMouseHoverAnyEnemy(const int mousePX, const int mousePY)
+{
+    const Vec2i mousePos = { mousePX, mousePY };
+
+    for (const EntityID id : GetVisibleEnemies())
+    {
+        const Transform* t = g_EnttMgr.GetEntt(id)->GetComponent<Transform>();
+
+        if (CollisionRectPoint(t->GetRectiW(), mousePos))
+            return true;
+    }
+    return false;
 }

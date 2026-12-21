@@ -20,7 +20,6 @@
 #include "rect.h"
 #include "circle.h"
 #include "noise.h"
-#include "r_debug.h"
 #include "quest_sys.h"
 #include "game_state_mgr.h"
 
@@ -119,9 +118,6 @@ public:
 private:
     Map* pMap_;
     GameStateMgr gameStateMgr_;
-    
-    DbgRender  dbgRender_;
-
     
     char levelDirPath_[64];
     char levelName_[MAX_LEN_GAME_LVL_NAME];
