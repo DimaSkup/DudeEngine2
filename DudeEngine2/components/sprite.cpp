@@ -319,41 +319,42 @@ void Sprite::Update(const float dt)
         dstRect_.y1 -= camPos.y;
     }
 
+    if (!bAnimated_)
+        return;
+
+
     // switch animation frames based on time
-    if (bAnimated_)
+    currFrameTime_ += dt;
+
+    // play this animation only once
+    if (!pCurrAnimation_->bLooped)
     {
-        currFrameTime_ += dt;
+        if (pCurrAnimation_->bPlayedOnce)
+            return;
 
-        // play this animation only once
-        if (!pCurrAnimation_->bLooped)
+        // stop at the last frame
+        if (currAnimFrame_ == (pCurrAnimation_->numFrames - 1))
         {
-            if (pCurrAnimation_->bPlayedOnce)
-                return;
-
-            // stop at the last frame
-            if (currAnimFrame_ == (pCurrAnimation_->numFrames - 1))
-            {
-                pCurrAnimation_->bPlayedOnce = true;
-                return;
-            }
+            pCurrAnimation_->bPlayedOnce = true;
+            return;
         }
+    }
  
-        // increment the current frame
-        const float frameTimeSec = (float)pCurrAnimation_->speed * 0.001f;
+    // increment the current frame
+    const float frameTimeSec = (float)pCurrAnimation_->speed * 0.001f;
 
-        if (currFrameTime_ > frameTimeSec)
-        {
-            currFrameTime_ -= frameTimeSec;
-            currAnimFrame_++;
-            currAnimFrame_ %= pCurrAnimation_->numFrames;
+    if (currFrameTime_ > frameTimeSec)
+    {
+        currFrameTime_ -= frameTimeSec;
+        currAnimFrame_++;
+        currAnimFrame_ %= pCurrAnimation_->numFrames;
 
-            const Vec2i rectSz = { srcRect_.x1-srcRect_.x0, srcRect_.y1-srcRect_.y0 };
+        const Vec2i rectSz = { srcRect_.x1-srcRect_.x0, srcRect_.y1-srcRect_.y0 };
 
-            srcRect_.x0 = (rectSz.w) * currAnimFrame_;
-            srcRect_.x1 = srcRect_.x0 + rectSz.w;
-            srcRect_.y0 = animIndex_ * rectSz.h;
-            srcRect_.y1 = srcRect_.y0 + rectSz.h;
-        }
+        srcRect_.x0 = (rectSz.w) * currAnimFrame_;
+        srcRect_.x1 = srcRect_.x0 + rectSz.w;
+        srcRect_.y0 = animIndex_ * rectSz.h;
+        srcRect_.y1 = srcRect_.y0 + rectSz.h;
     }
 }
 

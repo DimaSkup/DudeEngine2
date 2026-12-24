@@ -176,6 +176,14 @@ static int SwitchGameState(lua_State* L)
 
 //---------------------------------------------------------
 
+static int SaveGame(lua_State* L)
+{
+    GetGame()->SaveLevel();
+    return 0;   // number of results;
+}
+
+//---------------------------------------------------------
+
 static int QuitGame(lua_State* L)
 {
     g_GameData.bRunning = false;    // on the next frame in the main game loop we will check this flag and shutdown the engine
@@ -204,6 +212,8 @@ static const struct luaL_Reg s_LibFunx[] =
 
     // switchers btw engine modes
     {"SwitchGameState",         SwitchGameState},
+
+    {"SaveGame",                SaveGame},
     {"QuitGame",                QuitGame},
 
     {NULL, NULL}

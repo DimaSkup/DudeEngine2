@@ -32,7 +32,7 @@ public:
         affectHP_   = h->affectHP_;
     }
 
-    Health(const int hp, const int maxHP, const int healPerSec) : 
+    Health(const int hp, const int maxHP, const float healPerSec) : 
         hp_((float)hp),
         maxHP_((float)maxHP),
         healPerSec_(healPerSec)    
@@ -83,7 +83,7 @@ public:
         return (int)maxHP_;
     }
 
-    int GetHealPerSec() const
+    float GetHealPerSec() const
     {
         return healPerSec_;
     }
@@ -117,7 +117,7 @@ public:
     }
 
 private:
-    int healPerSec_;    // healing factor per second
+    float healPerSec_;    // healing factor per second
 
     float affectHP_;    // current health change factor (increase/decrease/no_change)
     float maxHP_;

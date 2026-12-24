@@ -292,7 +292,8 @@ void GameStateMenu::OnEnter()
     g_GameData.wndSize = g_Render.GetWndSize();
     g_GameData.viewportPos = { 0,0 };
     g_Text.ClearFadedTexts();
-    //g_AssetMgr.PlaySound("menu_background");
+    g_UiGame.SetMouseCursorType(MOUSE_TYPE_DEFAULT);
+    g_AssetMgr.PlaySound("menu_background");
 }
 
 //---------------------------------------------------------
@@ -455,6 +456,8 @@ void GameStateMenu::UpdateButton(Button& btn)
             {
                 btn.state = BTN_STATE_HOVERED;
                 
+                g_UiGame.SetMouseCursorType(MOUSE_TYPE_WRITING);
+
                 if (btn.onHover)
                     g_EventMgr.PostEvent(btn.onHover, NO_DELAY, &btn.onHoverData);
             }
@@ -464,7 +467,10 @@ void GameStateMenu::UpdateButton(Button& btn)
         case BTN_STATE_HOVERED:
         {
             if (!IsWithinButton(btn, Vec2i(m.px, m.py) ))
+            {
                 btn.state = BTN_STATE_DEFAULT;
+                g_UiGame.SetMouseCursorType(MOUSE_TYPE_DEFAULT);
+            }
 
             else if (m.button[MOUSE_L].bPressed || m.button[MOUSE_L].bDown)
                 btn.state = BTN_STATE_CLICK;

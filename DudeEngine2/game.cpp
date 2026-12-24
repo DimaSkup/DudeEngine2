@@ -212,6 +212,8 @@ void Game::RegEvents()
     g_EventMgr.Subscribe("teleport_graveyard",    "EventLoadLevelGraveyard");
     g_EventMgr.Subscribe("ENTITY_DIED",           "EventHandlerEnttDied");
     g_EventMgr.Subscribe("NEAR_DEAD_ENEMY",       "EventHandlerNearDeadEnemy");
+
+    g_EventMgr.Subscribe("SAVE_GAME",             "SaveGame");
                                                   
     g_EventMgr.Subscribe("ON_ENTER_TEST",         "LuaTestOnEnter");
     g_EventMgr.Subscribe("ON_COLLIDE_TEST",       "LuaHealZone");
@@ -439,11 +441,11 @@ void Game::CreateLevel(const char* levelName)
     GameInit gameInit;
     ReadGameInitParams("init.cfg", gameInit);
 
-    ResetLevel();                   // release all the previous resources
-    LoadLevelSandbox(gameInit);     // load empty level
-    SaveLevel();                    // and save it to create related files
+    ResetLevel();                   // release all the previous resources...
+    LoadLevelSandbox(gameInit);     // load empty level...
+    SaveLevel();                    // save it to create related files
     CreatePrefabs();
-    WantLoadLevel(levelName_);
+    WantLoadLevel(levelName_);      // and at last switch to this level...
 }
 
 //---------------------------------------------------------
@@ -920,6 +922,7 @@ bool Game::InitLua()
         { "ENEMY_TYPE_BAT",      ENEMY_TYPE_BAT },
         { "ENEMY_TYPE_SKELETON", ENEMY_TYPE_SKELETON },
         { "ENEMY_TYPE_SPIDER",   ENEMY_TYPE_SPIDER },
+        { "ENEMY_TYPE_GOBLIN",   ENEMY_TYPE_GOBLIN },
     };
 
     // the same as eColliderType

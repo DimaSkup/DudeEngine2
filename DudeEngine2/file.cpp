@@ -15,7 +15,6 @@
 \**********************************************************************************/
 #include "file.h"
 #include "log.h"
-#include "vec2.h"
 #include <assert.h>
 #include <string.h>
 #pragma warning (disable : 4996)

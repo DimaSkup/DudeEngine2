@@ -73,75 +73,14 @@ void UI_Game::Init()
         uiItems_.push_back(id);
     }
     
-
     //-----------------------
     // init all types of mouse cursors
     //-----------------------
-    const char* cursorTexNames[] = {
-        "ui_mouse_cursor_default",
-        "ui_mouse_cursor_writing",
-        "ui_mouse_cursor_sword"
-    };
-
-    const TexID texIdDefault = g_AssetMgr.GetTexId(cursorTexNames[0]);
-    const TexID texIdWriting = g_AssetMgr.GetTexId(cursorTexNames[1]);
-    const TexID texIdSword   = g_AssetMgr.GetTexId(cursorTexNames[2]);
-
-    Entity* pEntt = nullptr;
-    Transform*  t = nullptr;
-    Sprite*  pSpr = nullptr;
-
-    //-------------------------------------------
-
-    pEntt = g_EnttMgr.AddEntt("mouse_cursor_default", LAYER_UI);
-    mouseCursors_[MOUSE_TYPE_DEFAULT] = pEntt->GetId();
-    t    = &pEntt->AddComponent<Transform>(Vec2(0,0), Vec2i(34,46), NO_SCALE);
-    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, FIXED_ON_SCREEN);
-
-    pSpr->SetShow(false);           // we will render it manually
-    pSpr->SetSrcRectPos(0, 0);
-    pSpr->SetSrcRectSize(34, 46);
-
-    //-------------------------------------------
-
-    pEntt = g_EnttMgr.AddEntt("mouse_cursor_pressed", LAYER_UI);
-    mouseCursors_[MOUSE_TYPE_PRESSED] = pEntt->GetId();
-    t    = &pEntt->AddComponent<Transform>(Vec2(0, 0), Vec2i(35, 46), NO_SCALE);
-    pSpr = &pEntt->AddComponent<Sprite>(texIdDefault, FIXED_ON_SCREEN);
-
-    pSpr->SetShow(false);           // we will render it manually
-    pSpr->SetSrcRectPos(34, 0);
-    pSpr->SetSrcRectSize(35, 46);
-
-    //-------------------------------------------
-
-    pEntt = g_EnttMgr.AddEntt("mouse_cursor_writing", LAYER_UI);
-    mouseCursors_[MOUSE_TYPE_WRITING] = pEntt->GetId();
-
-    const int frameTimeMs = 100;
-    const int numFrames = 3;
-
-    const Animation anim = g_AssetMgr.InitAnim(texIdWriting, frameTimeMs, numFrames, LOOPED_ANIM);
-    const Vec2i    texSz = g_AssetMgr.GetTexSize(texIdWriting);
-
-    const Vec2i frameSz = { texSz.w / numFrames, texSz.h };
-
-    t    = &pEntt->AddComponent<Transform>(Vec2(0, 0), frameSz, NO_SCALE);
-    pSpr = &pEntt->AddComponent<Sprite>(anim, FIXED_ON_SCREEN);
-
-    pSpr->SetShow(false);           // we will render it manually
-    pSpr->SetSrcRectSize(frameSz);
-
-    //-------------------------------------------
-
-    pEntt = g_EnttMgr.AddEntt("mouse_cursor_sword", LAYER_UI);
-    mouseCursors_[MOUSE_TYPE_SWORD] = pEntt->GetId();
-
-            pEntt->AddComponent<Transform>(Vec2(0, 0), Vec2i(37, 37), NO_SCALE);
-    pSpr = &pEntt->AddComponent<Sprite>(texIdSword, FIXED_ON_SCREEN);
-    
-    pSpr->SetShow(false);           // we will render it manually
-    pSpr->SetSrcRectSize(37, 37);
+    RegMouseCursor(MOUSE_TYPE_DEFAULT,      g_AssetMgr.GetAnim("mouse_default"));
+    RegMouseCursor(MOUSE_TYPE_PRESSED,      g_AssetMgr.GetAnim("mouse_press"));
+    RegMouseCursor(MOUSE_TYPE_WRITING,      g_AssetMgr.GetAnim("mouse_writing"));
+    RegMouseCursor(MOUSE_TYPE_SWORD,        g_AssetMgr.GetAnim("mouse_sword"));
+    RegMouseCursor(MOUSE_TYPE_SWORD_ACTIVE, g_AssetMgr.GetAnim("mouse_swordRed"));
 }
 
 //*****************************************************************************
@@ -192,16 +131,12 @@ void UI_Game::UpdateMouseCursor(const float dt)
 {
     const Mouse& m = GetMouseState();
     const bool bMousePressed = m.button[MOUSE_L].bPressed || m.button[MOUSE_L].bDown;
-    const bool bHoverEnemy = IsMouseHoverAnyEnemy(m.px, m.py);
-
+    
     switch (currCursorType_)
     {
         case MOUSE_TYPE_DEFAULT:
         {
-            if (bHoverEnemy)
-                currCursorType_ = MOUSE_TYPE_SWORD;
-
-            else if (bMousePressed)
+            if (bMousePressed)
                 currCursorType_ = MOUSE_TYPE_PRESSED;
             break;
         }
@@ -213,20 +148,22 @@ void UI_Game::UpdateMouseCursor(const float dt)
         }
         case MOUSE_TYPE_SWORD:
         {
-            if (!bHoverEnemy)
-                currCursorType_ = MOUSE_TYPE_DEFAULT;
+            if (bMousePressed)
+                currCursorType_ = MOUSE_TYPE_SWORD_ACTIVE;
+            break;
+        }
+        case MOUSE_TYPE_SWORD_ACTIVE:
+        {
+            if (!bMousePressed)
+                currCursorType_ = MOUSE_TYPE_SWORD;
             break;
         }
     }
 
-    // update cursor's animation
+    // update cursor's position
     Entity* pCursor = g_EnttMgr.GetEntt(mouseCursors_[currCursorType_]);
     Transform* t = pCursor->GetComponent<Transform>();
-    Sprite* pSpr = pCursor->GetComponent<Sprite>();
-    assert(pSpr);
-
     t->SetPos((float)m.px, (float)m.py);
-    pSpr->Update(dt);
 }
 
 //---------------------------------------------------------
@@ -293,18 +230,27 @@ void UI_Game::RenderMouseCursor()
 }
 
 //---------------------------------------------------------
-// return true if mouse hovering any enemy
+// Desc:  create and setup a new type of mouse cursor
+// Args:  type   - which type of cursor we want to init
+//        animId - id of animation (data) for this cursor 
+// 
+// NOTE:  you have to create an animation anyway, whenever animated cursor or not (only 1 frame)
 //---------------------------------------------------------
-bool UI_Game::IsMouseHoverAnyEnemy(const int mousePX, const int mousePY)
+void UI_Game::RegMouseCursor(const eMouseCursorType type, const Animation& anim)
 {
-    const Vec2i mousePos = { mousePX, mousePY };
+    assert(type >= 0 && type < NUM_MOUSE_CURSOR_TYPES);
+    assert(mouseCursors_[type] == INVALID_ENTT_ID);          // assert that this type is not registered yet
 
-    for (const EntityID id : GetVisibleEnemies())
-    {
-        const Transform* t = g_EnttMgr.GetEntt(id)->GetComponent<Transform>();
+    const char* enttName = g_AssetMgr.GetAnimName(anim.id);  // use animation name for the entity as well
+    Entity* pCursor = g_EnttMgr.AddEntt(enttName, LAYER_UI);
+    mouseCursors_[type] = pCursor->GetId();
 
-        if (CollisionRectPoint(t->GetRectiW(), mousePos))
-            return true;
-    }
-    return false;
+    const Vec2i   texSz = g_AssetMgr.GetTexSize(anim.texId);
+    const Vec2i frameSz = { texSz.w / anim.numFrames, texSz.h };
+
+                  pCursor->AddComponent<Transform>(Vec2(0, 0), frameSz, NO_SCALE);
+    Sprite& spr = pCursor->AddComponent<Sprite>(anim, FIXED_ON_SCREEN);
+
+    spr.SetShow(false);           // we will render it manually
+    spr.SetSrcRectSize(frameSz);
 }

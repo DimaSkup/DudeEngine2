@@ -42,6 +42,7 @@ void CreatePrefabEnemySkeleton();
 void CreatePrefabEnemySpider();
 void CreatePrefabEnemyBat();
 void CreatePrefabEnemyHuman();
+void CreatePrefabEnemyGoblin();
 
 // colliders
 void CreatePrefabWallBoxCollider();
@@ -99,6 +100,7 @@ void CreateAllPrefabs()
     CreatePrefabEnemySpider();
     CreatePrefabEnemyBat();
     CreatePrefabEnemyHuman();
+    CreatePrefabEnemyGoblin();
 
     // buildings
     CreatePrefabCastleBroken();
@@ -299,7 +301,7 @@ void CreatePrefabEnemySkeleton()
     // health / damage
     const int currHP = 100;
     const int maxHP = 100;
-    const int healPerSec = 0;
+    const float healPerSec = 0.0f;
     const float attackCooldownSec = 1.0f;
     const float damage = 10.0f;
 
@@ -407,7 +409,7 @@ void CreatePrefabEnemySpider()
     // health / damage
     const int currHP = 100;
     const int maxHP = 100;
-    const int healPerSec = 1;
+    const float healPerSec = 1.0f;
     const float attackCooldownSec = 1.0f;
     const float damage = 10.0f;
 
@@ -461,25 +463,15 @@ void CreatePrefabEnemyBat()
     const TexID idleTexId   = g_AssetMgr.GetTexId("bat_idle");
     const TexID deathTexId  = g_AssetMgr.GetTexId("bat_death");
     const TexID attackTexId = g_AssetMgr.GetTexId("bat_attack");
-    const TexID shadowTexId = g_AssetMgr.GetTexId("bat_shadow");
 
-    // create animations
-    const int idleAnimSpeedMs = 75;
-    const int idleNumFrames   = 8;
-    const int attackAnimSpeedMs = 75;
-    const int attackNumFrames = 6;
-    const int deathAnimSpeedMs = 100;
-    const int deathNumFrames   = 6;
-    const bool bLooped = true;
+    // get animations
+    assert(g_AssetMgr.HasAnimByName("bat_idle"));
+    assert(g_AssetMgr.HasAnimByName("bat_attack"));
+    assert(g_AssetMgr.HasAnimByName("bat_death"));
 
-    if (!g_AssetMgr.HasAnimByName("bat_idle"))
-        g_AssetMgr.AddAnim("bat_idle", idleTexId, idleAnimSpeedMs, idleNumFrames, bLooped);
-
-    if (!g_AssetMgr.HasAnimByName("bat_attack"))
-        g_AssetMgr.AddAnim("bat_attack", attackTexId, attackAnimSpeedMs, attackNumFrames, bLooped);
-
-    if (!g_AssetMgr.HasAnimByName("bat_death"))
-        g_AssetMgr.AddAnim("bat_death", deathTexId, deathAnimSpeedMs, deathNumFrames, !bLooped);
+    const Animation& idleAnim   = g_AssetMgr.GetAnim("bat_idle");
+    const Animation& attackAnim = g_AssetMgr.GetAnim("bat_attack");
+    const Animation& deathAnim  = g_AssetMgr.GetAnim("bat_death");
 
     //
     // setup prefab's init params
@@ -490,13 +482,10 @@ void CreatePrefabEnemyBat()
     const Vec2i sz = { 96, 96 };
     const int scale = 2;
 
-    // sprite 
-    const bool bFixedOnScreen = false;
-
     // health / damage
     const int currHP = 100;
     const int maxHP = 100;
-    const int healPerSec = 1;
+    const float healPerSec = 1.0f;
     const float attackCooldownSec = 1.0f;
     const float damage = 10.0f;
 
@@ -506,10 +495,6 @@ void CreatePrefabEnemyBat()
     colliderParams.pos = { 56, 64 };
     colliderParams.radius = 19;
     colliderParams.bSolid = false;
-
-    const Animation& idleAnim = g_AssetMgr.GetAnim("bat_idle");
-    const Animation& attackAnim = g_AssetMgr.GetAnim("bat_attack");
-    const Animation& deathAnim = g_AssetMgr.GetAnim("bat_death");
 
     // enemy
     EnemyInitParams enemyParams;
@@ -527,15 +512,15 @@ void CreatePrefabEnemyBat()
                   pBat->AddComponent<Enemy>(enemyParams);
                   pBat->AddComponent<Health>(currHP, maxHP, healPerSec);
                   pBat->AddComponent<Damage>(attackCooldownSec, damage);
+                  pBat->AddComponent<Collider>(colliderParams);
 
-    Collider& c = pBat->AddComponent<Collider>(colliderParams);
     Sprite& spr = pBat->AddComponent<Sprite>(idleAnim,
                                              idleAnim,           // move
                                              attackAnim,
                                              deathAnim,
                                              idleAnim,           // damage
                                              idleAnim,           // block
-                                             bFixedOnScreen);
+                                             !FIXED_ON_SCREEN);
 
     spr.SetSrcRectSize({96, 80});
     spr.PlayAnimation(ANIM_TYPE_IDLE);
@@ -567,6 +552,74 @@ void CreatePrefabEnemyHuman()
 
     spr.SetSrcRectSize(sz);
 }
+
+//---------------------------------------------------------
+// create goblin enemy
+//---------------------------------------------------------
+void CreatePrefabEnemyGoblin()
+{
+    const char* prefabName = "goblin_";
+
+    if (g_EnttMgr.HasPrefab(prefabName))
+        return;
+
+    // get animations
+    assert(g_AssetMgr.HasAnimByName("goblin_idle"));
+    const Animation& idleAnim = g_AssetMgr.GetAnim("goblin_idle");
+
+    //
+    // setup prefab's init params
+    //
+
+    // transform (position, size, scale)
+    const Vec2 p = { 0,0 };
+    const Vec2i sz = { 64, 64 };
+    const int scale = 2;
+
+    // health / damage
+    const int currHP = 100;
+    const int maxHP = 100;
+    const float healPerSec = 2.0f;
+    const float attackCooldownSec = 1.0f;
+    const float damage = 10.0f;
+
+    // collider
+    ColliderInitParams colliderParams;
+    colliderParams.type   = COLLIDER_CIRCLE;
+    colliderParams.pos    = { 56, 64 };
+    colliderParams.radius = 19;
+    colliderParams.bSolid = false;
+
+    // enemy
+    EnemyInitParams enemyParams;
+    enemyParams.type             = ENEMY_TYPE_GOBLIN;
+    enemyParams.attackRadius     = 50;
+    enemyParams.speed            = 200;
+    enemyParams.visibilityRadius = 500;
+
+    //
+    // create prefab and add components
+    //
+    Entity* pGoblin = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
+
+                  pGoblin->AddComponent<Transform>(p, sz, scale);
+                  pGoblin->AddComponent<Enemy>(enemyParams);
+                  pGoblin->AddComponent<Health>(currHP, maxHP, healPerSec);
+                  pGoblin->AddComponent<Damage>(attackCooldownSec, damage);
+                  pGoblin->AddComponent<Collider>(colliderParams);
+
+    Sprite& spr = pGoblin->AddComponent<Sprite>(idleAnim,
+                                                idleAnim,           // move
+                                                idleAnim,           // move
+                                                idleAnim,           // death
+                                                idleAnim,           // damage
+                                                idleAnim,           // block
+                                                !FIXED_ON_SCREEN);
+
+    spr.SetSrcRectSize(sz);
+    spr.PlayAnimation(ANIM_TYPE_IDLE);
+}
+
 
 //---------------------------------------------------------
 // create an entity which will be used as a prefab 
@@ -2098,7 +2151,7 @@ void CreatePlayer()
     // health / damage
     const int   currHP = 100;
     const int   maxHP = 100;
-    const int   healPerSec = 1;
+    const float healPerSec = 1.0f;
     const int   attackDurationMs = (attackAnim.speed * attackAnim.numFrames);
     const float attackCooldownSec = (float)attackDurationMs * 0.001f;
     const float damage = 10.0f;

@@ -24,7 +24,7 @@
 
 
 // make code easier to read...
-#define FIXED_ON_SCREEN true
+#define FIXED_ON_SCREEN true        // is sprite fixed at particular position on the screen ?
 
 //---------------------------------------------------------
 // direction for animation

@@ -20,6 +20,19 @@
 class AIPathFinding
 {
 private:
+    enum eNodeNeighbours
+    {
+        NODE_UL = 0,    // upper-left
+        NODE_U,     // right above (upper)
+        NODE_UR,    // upper-right
+        NODE_L,     // left neighbour
+        NODE_R,     // right neighbour
+        NODE_BL,    // bottom-left
+        NODE_B,     // right below (bottom)
+        NODE_BR,    // bottom-right
+    };
+
+private:
     static const int NODE_SIZE = 25;
     static const int MAX_NUM_NEIGHBOURS = 8;
 
@@ -52,7 +65,7 @@ public:
 
 private:
     Node* GetNode(const float posX, const float posY);
-   
+    bool IsSurroundedByObstacles(const Node* pNode) const;
 
 private:
     Node* nodes_ = nullptr;

@@ -253,7 +253,7 @@ void SaveHealth(FILE* fp, const Entity* pEntt)
     fprintf(fp, "max_hp: %d\n", h->GetMaxHP());
 
     PrintOffset(fp, 3);
-    fprintf(fp, "heal_per_sec: %d\n", h->GetHealPerSec());
+    fprintf(fp, "heal_per_sec: %.2f\n", h->GetHealPerSec());
 }
 
 //---------------------------------------------------------
@@ -1041,9 +1041,9 @@ void LoadHealth(FILE* fp, Entity* pEntt)
     assert(fp && pEntt);
     assert(!pEntt->HasComponent<Health>());
 
-    const int currHP     = FileReadInt(fp, "hp:");
-    const int maxHP      = FileReadInt(fp, "max_hp:");
-    const int healPerSec = FileReadInt(fp, "heal_per_sec:");
+    const int   currHP     = FileReadInt  (fp, "hp:");
+    const int   maxHP      = FileReadInt  (fp, "max_hp:");
+    const float healPerSec = FileReadFloat(fp, "heal_per_sec:");
 
     pEntt->AddComponent<Health>(currHP, maxHP, healPerSec);
 }

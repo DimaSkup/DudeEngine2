@@ -175,7 +175,7 @@ void R_CollectRenderItemsTextures(const eLayerType layer)
     {
         Texture* pTex = g_AssetMgr.GetTex(items[0].texId);
 
-        for (RenderItem& it : g_RenderLists[LAYER_TILEMAP].items)
+        for (RenderItem& it : items)
             it.pTex = pTex;
     }
 

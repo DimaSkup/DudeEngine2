@@ -17,6 +17,7 @@
 #define GAME_STATE_RUN_H
 
 #include "game_state_base.h"
+#include "vec2.h"
 
 //-----------------------------------------------
 // forward declaration (pointer use only)
@@ -42,7 +43,9 @@ public:
 private:
     void TriggerVisibleTriggers();
     void ProcessInputConsole();
-    void CollectRenderItemsTextures();
+    //void CollectRenderItemsTextures();
+
+    bool IsMouseHoverAnyEnemy(const Vec2i mousePosW) const;
 
 private:
     DbgRender* pDbgRender_;

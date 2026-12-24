@@ -31,6 +31,7 @@
 #include "mem_helpers.h"
 #include "ui_game.h"
 #include "r_debug.h"
+#include "ai_path_finding.h"
 
 #include "components/collider.h"
 #include "components/transform.h"
@@ -169,6 +170,9 @@ void GameStateEditor::Render()
 
     // render game UI elements
     g_Render.DrawRenderItems(g_RenderLists[LAYER_UI].items);
+
+    if (g_GameData.bDebugAINavigation)
+        g_AIPathFinding.RenderDebug();
 
     // draw a rectangle around each selected entity to highlight it
     DrawHighlightSelectedEntts();
@@ -715,7 +719,7 @@ void GameStateEditor::HandleMousePressLMB()
             }
 
             bEntityCreated_ = true;
-            LogDbg(LOG, "Entitity (%s) is created!", pNewEntt->GetName());
+            //LogDbg(LOG, "Entitity (%s) is created!", pNewEntt->GetName());
 
             // set last created entity as active (selected)
             pUiEditor_->SetSelectedEntt(pNewEntt->GetId());
@@ -738,8 +742,7 @@ void GameStateEditor::HandleKeyboardInput(const int keyCode, const bool bRepeat)
     // Ctrl + S: save the level
     else if (IsKeyPressed(KEY_LCTRL) && (keyCode == KEY_S && !bRepeat))
     {
-        assert(0 && "FIXME");
-        //SaveLevel();
+        g_EventMgr.PostEvent("SAVE_GAME", NO_DELAY, NO_ADDITIONAL_DATA);
     } 
 
     // Ctrl + D: duplicate the active (selected) entities;

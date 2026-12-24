@@ -9,7 +9,7 @@
     ******     ******   ******    ********
 
     Filename: lua_lib_player.h
-    Desc:     a library for using in Lua to work properties specific to the player
+    Desc:     a library for using in Lua to work with the player
     Created:  26.07.2026 by DimaSkup
 \**********************************************************************************/
 #ifndef LUA_LIB_PLAYER_H

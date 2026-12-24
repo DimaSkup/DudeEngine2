@@ -55,6 +55,29 @@ AIPathFinding::AIPathFinding()
 }
 
 //---------------------------------------------------------
+// pass here a START or END node to check if we are able to find a path between them;
+// if the node is surrounded by obstacles (all its neighbours) then 
+// we won't be able to find a path :(
+//---------------------------------------------------------
+bool AIPathFinding::IsSurroundedByObstacles(const Node* pNode) const
+{
+    assert(pNode);
+
+    // if node is an obstacles by itself we cannot reach it anyway...
+    if (pNode->bObstacle)
+        return true;
+
+    for (int i = 0; i < MAX_NUM_NEIGHBOURS; ++i)
+    {
+        if (pNode->neighbours[i] && !pNode->neighbours[i]->bObstacle)
+            return false;
+    }
+
+    // all the neighbours are obstacles
+    return true;
+}
+
+//---------------------------------------------------------
 // initialize the grid for AI pathfinding
 //---------------------------------------------------------
 void AIPathFinding::Init(const int worldSizeX, const int worldSizeY)
@@ -101,23 +124,23 @@ void AIPathFinding::Init(const int worldSizeX, const int worldSizeY)
 
                 // ...left
                 if (x > 0)
-                    neighbours[0] = &nodes_[baseIdx + 0];
+                    neighbours[NODE_UL] = &nodes_[baseIdx + 0];
 
                 // ...above
-                    neighbours[1] = &nodes_[baseIdx + 1];
+                    neighbours[NODE_U] = &nodes_[baseIdx + 1];
 
                 // ...right
                 if (x < (numNodesByX_ - 1))
-                    neighbours[2] = &nodes_[baseIdx + 2];
+                    neighbours[NODE_UR] = &nodes_[baseIdx + 2];
             }
 
             // left
             if (x > 0)
-                neighbours[3] = &nodes_[y * numNodesByX_ + (x - 1)];
+                neighbours[NODE_L] = &nodes_[y * numNodesByX_ + (x - 1)];
 
             // right
             if (x < numNodesByX_ - 1)
-                neighbours[4] = &nodes_[y * numNodesByX_ + (x + 1)];
+                neighbours[NODE_R] = &nodes_[y * numNodesByX_ + (x + 1)];
 
             // bottom... 
             if (y < (numNodesByY_ - 1))
@@ -126,14 +149,14 @@ void AIPathFinding::Init(const int worldSizeX, const int worldSizeY)
 
                 // ...left
                 if (x > 0)
-                    neighbours[5] = &nodes_[baseIdx + 0];
+                    neighbours[NODE_BL] = &nodes_[baseIdx + 0];
 
                 // ...below
-                    neighbours[6] = &nodes_[baseIdx + 1];
+                    neighbours[NODE_B] = &nodes_[baseIdx + 1];
 
                 // ... right
                 if (x < (numNodesByX_ - 1))
-                    neighbours[7] = &nodes_[baseIdx + 2];
+                    neighbours[NODE_BR] = &nodes_[baseIdx + 2];
             }
         }
     }
@@ -275,7 +298,9 @@ void AIPathFinding::RenderDebug()
     const Vec2i camPos = GetCameraPos();
     const Recti camRect = GetCameraRect();
 
+    //----------------------------
     // draw a nodes grid
+    //----------------------------
     for (int x = 0; x < numNodesByX_; ++x)
     {
         for (int y = 0; y < numNodesByY_; ++y)
@@ -315,9 +340,9 @@ void AIPathFinding::RenderDebug()
         }
     }
 
-    //
+    //----------------------------
     // visualize each individual path
-    //
+    //----------------------------
     g_Render.SetDrawColor(COLOR_YELLOW);
 
     // draw a path by starting at the end, and following the parent node trail
@@ -406,6 +431,7 @@ inline float GetDistance(const AIPathFinding::Node* a, const AIPathFinding::Node
 //---------------------------------------------------------
 void AIPathFinding::SolveAStar()
 {
+    // make sure that we have a start and end points
     if (pNodeStart_ == nullptr || pNodeEnd_ == nullptr)
         return;
 
@@ -421,6 +447,10 @@ void AIPathFinding::SolveAStar()
         pNode->parent = nullptr;
     }
 
+    // check if we are able to find any path at all 
+    // (if start/end point is completely surrounded by obstacles - we ARE NOT ABLE)
+    if (IsSurroundedByObstacles(pNodeStart_) || IsSurroundedByObstacles(pNodeEnd_))
+        return;
 
     // setup starting conditions
     Node* pCurrNode = pNodeStart_;

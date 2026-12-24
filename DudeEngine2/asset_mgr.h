@@ -79,7 +79,6 @@ public:
 
     bool             HasTexture(const TexID id) const;
     bool             HasTexture(const char* texName) const;
-    bool             HasAnimByName(const char* animName) const;
 
     Vec2i            GetTexSize(const TexID id) const;
 
@@ -100,6 +99,8 @@ public:
     const char*      GetAnimName(const AnimID id) const;
     const Animation& GetAnim(const AnimID id) const;
     const Animation& GetAnim(const char* name) const;
+
+    bool             HasAnimByName(const char* animName) const;
 
     //---------------------------------
     // sounds

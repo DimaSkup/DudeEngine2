@@ -23,8 +23,6 @@
 #include "cvector.h"        // TEMP? for delayed events
 #include <assert.h>
 
-#define ENABLE_CPP_EVENT_LISTENERS 0
-
 
 //---------------------------------------------------------
 // instantiate the manager
@@ -103,59 +101,12 @@ void GameEvent::RemoveListener(const char* funcName)
     }
 }
 
-#if ENABLE_CPP_EVENT_LISTENERS
-//---------------------------------------------------------
-// Desc:  bind a listener for this event
-//---------------------------------------------------------
-void GameEvent::AddListener(EventListenerFunc funcPtr)
-{
-    if (!funcPtr)
-    {
-        LogErr(LOG, "input ptr to func == NULL");
-        return;
-    }
-
-    if (numListeners_ >= MAX_NUM_LISTENERS)
-    {
-        LogErr(LOG, "can't bind one more listener for event (not enought slots, max: %d)", MAX_NUM_LISTENERS);
-        return;
-    }
-
-    listeners_[numListeners_++] = funcPtr;
-}
-
-//---------------------------------------------------------
-// Desc:  unbind a listener from this event
-//---------------------------------------------------------
-void GameEvent::RemoveListener(EventListenerFunc funcPtr)
-{
-    for (int i = 0; i < numListeners_; ++i)
-    {
-        if (listeners_[i] == funcPtr)
-        {
-            // swap & pop
-            listeners_[i] = listeners_[numListeners_ - 1];
-            numListeners_--;
-            return;
-        }
-    }
-}
-#endif  // ENABLE_CPP_EVENT_LISTENERS
-
 //---------------------------------------------------------
 // Desc:  this game event has happened so notify (call) all its listeners
 // Args:  pData - data for listeners (can be NULL if listeners don't need any data)
 //---------------------------------------------------------
 void GameEvent::Notify(const EventData* pData)
 {
-#if ENABLE_CPP_EVENT_LISTENERS
-    for (int i = 0; i < numListeners_; ++i)
-    {
-        assert(listeners_[i]);
-        listeners_[i](pGame, pData);
-    }
-#endif
-
     // call all the handlers of this event from the Lua's side
     for (int i = 0; i < numListeners_; ++i)
         LuaCall(listeners_[i].name);
@@ -170,6 +121,8 @@ void GameEvent::Notify(const EventData* pData)
 //---------------------------------------------------------
 EventMgr::EventMgr()
 {
+    STATIC_ASSERT(MAX_EVENTS % 2 == 0);
+
     // register a "dummy" event (so it will have ID == 0)
     Subscribe("dummy", "DummyEventListener");
 }
@@ -197,11 +150,12 @@ index EventMgr::GetIdxByName(const char* eventName) const
 
 //---------------------------------------------------------
 // Desc:  get an index to game event data by input id
+// Ret:   0 if no event by such ID (index to the "dummy" event)
 //---------------------------------------------------------
 index EventMgr::GetIdxById(const EventID id) const
 {
     const index idx = ids_.get_idx(id);
-    return (ids_.is_valid_index(idx)) ? idx : 0;
+    return (ids_.is_valid_index(idx) && ids_[idx] == id) ? idx : 0;
 }
 
 //---------------------------------------------------------
@@ -224,7 +178,7 @@ const char* EventMgr::GetEventNameById(const EventID id) const
 
 //---------------------------------------------------------
 // Desc:  1. if there is no event by input name yet, we create it
-//        2. bind a listener to this event (its a name of Lua-function)
+//        2. bind a listener to this event (it is a name of Lua-function)
 // 
 // Ret:   identifier of event
 //---------------------------------------------------------
@@ -288,80 +242,6 @@ void EventMgr::Unsubscribe(const char* eventName, const char* luaListenerName)
     }
 }
 
-#if ENABLE_CPP_EVENT_LISTENERS
-
-//---------------------------------------------------------
-// Desc:  1. if there is no event by input name yet, we create it
-//        2. bind a listener to this event
-// 
-// Ret:   identifier of event
-//---------------------------------------------------------
-EventID EventMgr::Subscribe(const char* eventName, EventListenerFunc listener)
-{
-    assert(eventName && eventName[0] != '\0');
-    assert(strlen(eventName) < MAX_LEN_EVENT_NAME && "your event name is too long");
-    assert(listener);
-
-
-    GameEvent* pEvent = nullptr;
-    EventID eventId = INVALID_EVENT_ID;
-    index idx = GetIdxByName(eventName);
-
-    // if we currently have no event by input name...
-    if (idx == 0)
-    {
-        // create a new event
-        eventId = eventId_++;
-        ids_.push_back(eventId);
-        events_.push_back(GameEvent());
-        pEvent = &events_.back();
-
-        // setup a name
-        eventNames_.push_back(EventName());
-        char* name = eventNames_.back().name;
-        strcpy(name, eventName);
-    }
-    else
-    {
-        eventId = ids_[idx];
-        pEvent = &events_[idx];
-    }
-
-    assert(pEvent);
-    pEvent->AddListener(listener);
-    return eventId;
-}
-
-
-//---------------------------------------------------------
-// Desc:   1. unbind a listener from event by name
-//         2. if the event has 0 listeners after it - we remove it
-//---------------------------------------------------------
-void EventMgr::Unsubscribe(const char* eventName, EventListenerFunc listener)
-{
-    assert(eventName && eventName[0] != '\0');
-    assert(listener);
-
-    const index idx = GetIdxByName(eventName);
-    if (idx == 0)
-    {
-        LogErr(LOG, "no event by name: %s", eventName);
-        return;
-    }
-
-    events_[idx].RemoveListener(listener);
-
-    // remove this event if no listeners left
-    if (events_[idx].GetNumListeners() == 0)
-    {
-        eventNames_.erase(idx);
-        ids_.erase(idx);
-        events_.erase(idx);
-    }
-}
-
-#endif  // ENABLE_CPP_EVENT_LISTENERS
-
 //---------------------------------------------------------
 // Desc:  trigger an event by id (notify all its listeners)
 //---------------------------------------------------------
@@ -383,7 +263,7 @@ const Event* EventMgr::GetNextEvent()
         return nullptr;
 
     Event* pEvent = &s_EventsQueue_[head];
-    head = (head + 1) % MAX_EVENTS;
+    head = (head + 1) & (MAX_EVENTS - 1);
 
     return pEvent;
 }
@@ -404,7 +284,7 @@ void EventMgr::PostEvent(const EventID eventId,
                          const float delay, 
                          const EventData* pData)
 {
-    assert((tail + 1) % MAX_EVENTS != head);
+    assert(((tail + 1) & (MAX_EVENTS - 1)) != head);    // prevent head rewriting
     assert(delay >= 0.0f);
 
     Event* e = nullptr;
@@ -415,7 +295,7 @@ void EventMgr::PostEvent(const EventID eventId,
         // add to the end of the list
         e = &s_EventsQueue_[tail];
         memset(e, 0, sizeof(Event));
-        tail = (tail + 1) % MAX_EVENTS;
+        tail = (tail + 1) & (MAX_EVENTS - 1);
     }
 
     // if have any delay, then calc dispatch time for this event
@@ -484,7 +364,7 @@ void EventMgr::ClearEventsQueue()
 {
     head = 0;
     tail = 0;
-    memset(&s_EventsQueue_, 0, sizeof(Event) * MAX_EVENTS);
+    memset(&s_EventsQueue_, 0, sizeof(s_EventsQueue_));
 } 
 
 //---------------------------------------------------------

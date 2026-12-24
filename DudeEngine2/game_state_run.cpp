@@ -171,6 +171,28 @@ void GameStateRun::ProcessInput()
 void GameStateRun::Update(const float dt) 
 {
     //-----------------------
+    // update mouse cursor
+    //-----------------------
+    const Mouse& m = GetMouseState();
+    const bool bMousePressed = m.button[MOUSE_L].bPressed || m.button[MOUSE_L].bDown;
+
+    if (IsMouseHoverAnyEnemy(g_GameData.mousePosW))
+    {
+        if (bMousePressed)
+            g_UiGame.SetMouseCursorType(MOUSE_TYPE_SWORD_ACTIVE);
+        else
+            g_UiGame.SetMouseCursorType(MOUSE_TYPE_SWORD);
+    }
+    else
+    {
+        if (bMousePressed)
+            g_UiGame.SetMouseCursorType(MOUSE_TYPE_PRESSED);
+        else
+            g_UiGame.SetMouseCursorType(MOUSE_TYPE_DEFAULT);
+    }
+
+
+    //-----------------------
     // update player and enemies
     //-----------------------
     UpdatePlayer();
@@ -552,4 +574,19 @@ void UpdateEnemies()
     }
 
     g_GameStat.updTimeMsEnemies = Sys_Milliseconds(beg, Sys_TimePoint());
+}
+
+//---------------------------------------------------------
+// return true if mouse is hovering any (visible) enemy
+//---------------------------------------------------------
+bool GameStateRun::IsMouseHoverAnyEnemy(const Vec2i mousePosW) const
+{
+    for (const EntityID id : GetVisibleEnemies())
+    {
+        const Transform* t = g_EnttMgr.GetEntt(id)->GetComponent<Transform>();
+
+        if (CollisionRectPoint(t->GetRectiW(), mousePosW))
+            return true;
+    }
+    return false;
 }

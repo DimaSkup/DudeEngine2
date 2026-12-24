@@ -34,6 +34,7 @@ enum eEnemyType : uint8
     ENEMY_TYPE_BAT = 0,
     ENEMY_TYPE_SKELETON,
     ENEMY_TYPE_SPIDER,
+    ENEMY_TYPE_GOBLIN,
     
     NUM_ENEMY_TYPES,
 };
@@ -41,7 +42,8 @@ enum eEnemyType : uint8
 static const char* s_EnemyTypeNames[] = {
     "bat",
     "skeleton",
-    "spider"
+    "spider",
+    "goblin",
 };
 
 //---------------------------------------------------------
@@ -84,6 +86,11 @@ struct EnemyInitParams
 class Enemy : public Component
 {
 public:
+    Enemy()
+    {
+        STATIC_ASSERT(ARRAY_SIZE(s_EnemyTypeNames) == NUM_ENEMY_TYPES);
+    }
+
     // for cloning the component
     Enemy(const Enemy* pEnemy) : 
         currStateAI_(eAIState(0)),

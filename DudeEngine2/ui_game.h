@@ -29,6 +29,7 @@ enum eMouseCursorType
     MOUSE_TYPE_WRITING,
     MOUSE_TYPE_EYE,
     MOUSE_TYPE_SWORD,
+    MOUSE_TYPE_SWORD_ACTIVE,
 
     NUM_MOUSE_CURSOR_TYPES
 };
@@ -50,10 +51,10 @@ public:
     void RenderMouseCursor();
 
 private:
+    void RegMouseCursor(const eMouseCursorType type, const Animation& anim);
+
     void UpdatePlayerHpBar();
     void UpdateMouseCursor(const float dt);
-
-    bool IsMouseHoverAnyEnemy(const int mousePX, const int mousePY);
 
 private:
     cvector<EntityID> uiItems_;
