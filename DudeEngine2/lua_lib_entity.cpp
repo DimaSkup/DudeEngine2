@@ -85,6 +85,8 @@ static int GetName(lua_State* L)
     assert(L);
     const EntityID   id = (EntityID)luaL_checkinteger(L, 1);
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
+
+#if 0
     const Name*   pName = pEntt->GetComponent<Name>();
 
     // no name is assigned to this entity
@@ -92,6 +94,9 @@ static int GetName(lua_State* L)
         lua_pushstring(L, "$invalid_name");
     else
         lua_pushstring(L, pName->GetName());
+#else
+    lua_pushstring(L, pEntt->GetName());
+#endif
 
     return 1;   // number of results
 }

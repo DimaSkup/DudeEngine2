@@ -34,11 +34,12 @@ static int SetState(lua_State* L)
     const EntityID id      = (EntityID)luaL_checkinteger(L, 1);
     const eAIState aiState = (eAIState)luaL_checkinteger(L, 2);
     Entity*        pEntt   = g_EnttMgr.GetEntt(id);
+    Enemy*         pEnemy  = pEntt->GetComponent<Enemy>();
 
     assert(aiState >= 0 && aiState < NUM_AI_STATES);
-    assert(pEntt->HasComponent<Enemy>());
+    assert(pEnemy);
 
-    pEntt->GetComponent<Enemy>()->SetState(aiState);
+    pEnemy->SetState(aiState);
     return 0;   // number of results
 }
 
@@ -80,10 +81,10 @@ static int GetType(lua_State* L)
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
 
-    assert(pEntt->HasComponent<Enemy>());
-    const eEnemyType enemyType = pEntt->GetComponent<Enemy>()->GetType();
+    const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
 
-    lua_pushinteger(L, enemyType);
+    lua_pushinteger(L, pEnemy->GetType());
     return 1;   // number of results
 }
 
@@ -96,10 +97,10 @@ static int GetTypeAsStr(lua_State* L)
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
 
-    assert(pEntt->HasComponent<Enemy>());
-    const char* nameOfType = pEntt->GetComponent<Enemy>()->GetTypeAsStr();
+    const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
 
-    lua_pushstring(L, nameOfType);
+    lua_pushstring(L, pEnemy->GetTypeAsStr());
     return 1;   // number of results
 }
 
@@ -109,13 +110,13 @@ static int GetTypeAsStr(lua_State* L)
 static int GetDir(lua_State* L)
 {
     assert(L);
-
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
 
-    assert(pEntt->HasComponent<Enemy>());
-    const Vec2 d = pEntt->GetComponent<Enemy>()->GetDir();
+    const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
 
+    const Vec2 d = pEnemy->GetDir();
     lua_pushnumber(L, d.x);
     lua_pushnumber(L, d.y);
     return 2;   // number of results
@@ -130,9 +131,10 @@ static int GetIdleTime(lua_State* L)
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
 
-    assert(pEntt->HasComponent<Enemy>());
-    const float idleTime = pEntt->GetComponent<Enemy>()->GetIdleTime();
-    lua_pushnumber(L, idleTime);
+    const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
+
+    lua_pushnumber(L, pEnemy->GetIdleTime());
     return 1;   // number of results
 }
 
@@ -154,7 +156,7 @@ static int GetRandDirection(lua_State* L)
 static int GetRandDistance(lua_State* L)
 {
     assert(L);
-    lua_pushnumber(L, (double)(rand() & 511));
+    lua_pushnumber(L, (double)(rand() & 511));  // rand % 512
     return 1;   // number of results
 }
 
@@ -168,11 +170,12 @@ static int SetMoveDir(lua_State* L)
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
     const float dirX = (float)luaL_checknumber(L, 2);
     const float dirY = (float)luaL_checknumber(L, 3);
+
     Entity* pEntt = g_EnttMgr.GetEntt(id);
+    Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
 
-    assert(pEntt->HasComponent<Enemy>());
-    pEntt->GetComponent<Enemy>()->SetDir({ dirX, dirY });
-
+    pEnemy->SetDir({ dirX, dirY });
     return 0;   // number of results;
 }
 
@@ -185,11 +188,12 @@ static int SetMoveTo(lua_State* L)
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
     const float    px = (float)luaL_checknumber(L, 2);
     const float    py = (float)luaL_checknumber(L, 3);
-    Entity*     pEntt = g_EnttMgr.GetEntt(id);
 
-    assert(pEntt->HasComponent<Enemy>());
-    pEntt->GetComponent<Enemy>()->SetMoveTo({ px, py });
+    Entity* pEntt = g_EnttMgr.GetEntt(id);
+    Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
 
+    pEnemy->SetMoveTo({ px, py });
     return 0;   // number of results
 }
 
@@ -201,11 +205,12 @@ static int SetIdleForMs(lua_State* L)
     assert(L);
     const EntityID    id = (EntityID)luaL_checkinteger(L, 1);
     const int idleTimeMs = (int)luaL_checkinteger(L, 2);
-    Entity*        pEntt = g_EnttMgr.GetEntt(id);
 
-    assert(pEntt->HasComponent<Enemy>());
-    pEntt->GetComponent<Enemy>()->SetIdlingForMs((float)idleTimeMs);
+    Entity* pEntt = g_EnttMgr.GetEntt(id);
+    Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
 
+    pEnemy->SetIdlingForMs((float)idleTimeMs);
     return 0;   // number of results
 }
 
@@ -216,12 +221,12 @@ static int IsInDestPoint(lua_State* L)
 {
     assert(L);
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
+
     const Entity* pEntt = g_EnttMgr.GetEntt(id);
+    const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
+    assert(pEnemy);
 
-    assert(pEntt->HasComponent<Enemy>());
-    const bool bAtDstPoint = pEntt->GetComponent<Enemy>()->IsInDestPoint();
-
-    lua_pushboolean(L, bAtDstPoint);
+    lua_pushboolean(L, pEnemy->IsInDestPoint());
     return 1;   // number of results
 }
 
@@ -242,9 +247,10 @@ static int IsAbleAttackPlayer(lua_State* L)
 
     const float sqrDistToPlayer = Vec2SqrDist(&playerPos, &enemyPos);
     const Enemy* e = pEnemy->GetComponent<Enemy>();
-    const bool  bPlayerInAttack = (sqrDistToPlayer < SQR(e->GetAttackRadius()));
+    assert(e);
 
-    lua_pushboolean(L, (bPlayerInAttack && !bPlayerDead));
+    const bool  bPlayerInAttackRange = (sqrDistToPlayer < SQR(e->GetAttackRadius()));
+    lua_pushboolean(L, (bPlayerInAttackRange && !bPlayerDead));
     return 1;   // number of results
 }
 
@@ -256,11 +262,12 @@ static int SetCooldownBeforeFirstAttack(lua_State* L)
 {
     assert(L);
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
+
     Entity* pEntt = g_EnttMgr.GetEntt(id);
-
-    assert(pEntt->HasComponent<Damage>());
-    pEntt->GetComponent<Damage>()->SetCooldownBeforeFirstAttack();
-
+    Damage* pDamage = pEntt->GetComponent<Damage>();
+    assert(pDamage);
+    
+    pDamage->SetCooldownBeforeFirstAttack();
     return 0;   // number of results
 }
 
@@ -271,16 +278,15 @@ static int SetCooldownBeforeFirstAttack(lua_State* L)
 static int SetIsNotEnemyAnymore(lua_State* L)
 {
     assert(L);
-
     const EntityID id = (EntityID)luaL_checkinteger(L, 1);
     Entity* pEntt = g_EnttMgr.GetEntt(id);
 
     const Enemy* pEnemy = pEntt->GetComponent<Enemy>();
-    const char* typeName = pEnemy->GetTypeAsStr();
+    assert(pEnemy);
 
     // create a key to localized name of this entity
     char name[MAX_LEN_ENTT_NAME];
-    snprintf(name, sizeof(name), "$%s", typeName);
+    snprintf(name, sizeof(name), "$%s", pEnemy->GetTypeAsStr());
     pEntt->AddComponent<Name>(name);
 
     // remove components which were neccessary for enemy

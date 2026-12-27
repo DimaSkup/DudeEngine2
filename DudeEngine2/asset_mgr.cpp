@@ -89,7 +89,7 @@ bool AssetMgr::Init()
     assert(invalidTexSz.w == MAP_TILE_SIZE && invalidTexSz.h == MAP_TILE_SIZE);
 
 
-    LoadSound("dummy_sfx", "assets/sounds/dummy.wav");
+    LoadSound("dummy_sfx", "assets/sounds/dummy.ogg");
     LoadWeapons("assets/common/weapons.cfg");
 
     LoadCommonAssets();

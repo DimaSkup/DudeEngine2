@@ -21,6 +21,11 @@
 #include <assert.h>
 
 
+
+
+#include <stdio.h>
+#pragma warning (disable : 4996)
+
 // sound engine
 static ma_engine s_SoundEngine;
 static bool s_bEngineInit = false;
@@ -74,15 +79,53 @@ bool Sound::LoadFromFile(SoundID id, const char* path)
 
     pSound_ = new ma_sound();
 
-    ma_result r = ma_sound_init_from_file(&s_SoundEngine, 
+
+    FILE* fp = fopen("assets/sounds/dummy.ogg", "rb");
+    assert(fp);
+
+    fseek(fp, 0, SEEK_END);
+    long len = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+
+    uint8* mem = new uint8[len];
+
+    size_t r = fread(mem, 1, len, fp);
+
+    ma_decoder decoder;
+    ma_result res = ma_decoder_init_memory(mem, len, NULL, &decoder);
+    if (res != MA_SUCCESS)
+    {
+        LogErr(LOG, "can't init a sound from file (%s), err: %s", path, ma_result_description(res));
+    }
+
+
+    delete[] mem;
+
+
+
+
+
+
+
+
+
+
+#if 0
+
+    ma_decoder decoder;
+    ma_result res = ma_decoder_init_file(path, NULL, &decoder);
+    
+    res = ma_sound_init_from_file(&s_SoundEngine, 
                                           path, 
-                                          0, //MA_SOUND_FLAG_DECODE, 
+                                          //0,
+                                          MA_SOUND_FLAG_DECODE, 
                                           NULL, 
                                           NULL, 
                                           pSound_);
-    if (r != MA_SUCCESS)
+#endif
+    if (res != MA_SUCCESS)
     {
-        LogErr(LOG, "can't init (err code: %d) a sound from file: %s", (int)r, path);
+        LogErr(LOG, "can't init a sound from file (%s), err: %s", path, ma_result_description(res));
     }
 
     id_ = id;

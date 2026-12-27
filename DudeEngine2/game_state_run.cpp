@@ -363,13 +363,11 @@ void GameStateRun::TriggerVisibleTriggers()
             case TRIGGER_ON_ENTER:     
             {
                 if (bCollide)
-                {
                     pTrig->SetState(TRIGGER_ON_COLLIDE);
-                }
+                
                 else
-                {
                     pTrig->SetState(TRIGGER_ON_LEAVE);
-                }
+
                 break;
             }
 
@@ -552,6 +550,11 @@ void UpdateEnemies()
         assert(e);
 
         UpdateEnemyFSM(enemyId, e->GetCurrState());
+
+        // if enemy died during update...
+        if (pEnemy->GetState() == ENTT_DEATH)
+            continue;
+
         UpdateCollision(pEnemy, e->GetVelocity(), Sys_DeltaTime());
 
         // is enemy seeing the player?

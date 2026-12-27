@@ -353,46 +353,13 @@ void CreatePrefabEnemySpider()
     if (g_EnttMgr.HasPrefab(prefabName))
         return;
 
-    // load textures
-    const TexID idleTexId   = g_AssetMgr.GetTexId("spider_idle");
-    const TexID moveTexId   = g_AssetMgr.GetTexId("spider_move");
-    const TexID attackTexId = g_AssetMgr.GetTexId("spider_attack");
-    const TexID deathTexId  = g_AssetMgr.GetTexId("spider_death");
-    const TexID damageTexId = g_AssetMgr.GetTexId("spider_damage");
-    const TexID blockTexId  = g_AssetMgr.GetTexId("spider_block");
-
     // create animations
-    const int idleAnimSpeedMs   = 100;
-    const int idleNumFrames     = 2;
-    const int moveAnimSpeedMs   = 100;
-    const int moveNumFrames     = 12;
-    const int attackAnimSpeedMs = 100;
-    const int attackNumFrames   = 2;
-    const int deathAnimSpeedMs  = 100;
-    const int deathNumFrames    = 8;
-    const int damageAnimSpeedMs = 100;
-    const int damageNumFrames   = 2;
-    const int blockAnimSpeedMs  = 100;
-    const int blockNumFrames    = 2;
-    const bool bLooped = true;
-
-    if (!g_AssetMgr.HasAnimByName("spider_idle"))
-        g_AssetMgr.AddAnim("spider_idle", idleTexId, idleAnimSpeedMs, idleNumFrames,   bLooped);
-
-    if (!g_AssetMgr.HasAnimByName("spider_move"))
-        g_AssetMgr.AddAnim("spider_move",  moveTexId,  moveAnimSpeedMs, moveNumFrames,   bLooped);
-
-    if (!g_AssetMgr.HasAnimByName("spider_attack"))
-        g_AssetMgr.AddAnim("spider_attack", attackTexId, attackAnimSpeedMs, attackNumFrames, bLooped);
-
-    if (!g_AssetMgr.HasAnimByName("spider_death"))
-        g_AssetMgr.AddAnim("spider_death",  deathTexId,  deathAnimSpeedMs,  deathNumFrames,  !bLooped);
-
-    if (!g_AssetMgr.HasAnimByName("spider_damage"))
-        g_AssetMgr.AddAnim("spider_damage", damageTexId, damageAnimSpeedMs, damageNumFrames, bLooped);
-
-    if (!g_AssetMgr.HasAnimByName("spider_block"))
-        g_AssetMgr.AddAnim("spider_block",  blockTexId,  blockAnimSpeedMs,  blockNumFrames,  bLooped); 
+    assert(g_AssetMgr.HasAnimByName("spider_idle"));
+    assert(g_AssetMgr.HasAnimByName("spider_move"));
+    assert(g_AssetMgr.HasAnimByName("spider_attack"));
+    assert(g_AssetMgr.HasAnimByName("spider_death"));
+    assert(g_AssetMgr.HasAnimByName("spider_damage"));
+    assert(g_AssetMgr.HasAnimByName("spider_block"));
 
     //
     // setup prefab's init params
@@ -565,7 +532,9 @@ void CreatePrefabEnemyGoblin()
 
     // get animations
     assert(g_AssetMgr.HasAnimByName("goblin_idle"));
-    const Animation& idleAnim = g_AssetMgr.GetAnim("goblin_idle");
+    const Animation& idleAnim   = g_AssetMgr.GetAnim("goblin_idle");
+    const Animation& walkAnim   = g_AssetMgr.GetAnim("goblin_walk");
+    const Animation& attackAnim = g_AssetMgr.GetAnim("goblin_attack");
 
     //
     // setup prefab's init params
@@ -609,8 +578,8 @@ void CreatePrefabEnemyGoblin()
                   pGoblin->AddComponent<Collider>(colliderParams);
 
     Sprite& spr = pGoblin->AddComponent<Sprite>(idleAnim,
-                                                idleAnim,           // move
-                                                idleAnim,           // move
+                                                walkAnim,
+                                                attackAnim,
                                                 idleAnim,           // death
                                                 idleAnim,           // damage
                                                 idleAnim,           // block
@@ -635,7 +604,6 @@ void CreatePrefabWallBoxCollider()
     // transformation
     const Vec2 pos = { 0,0 };
     const Vec2i sz = { 128, 128 };
-    const int scale = 1;
 
     // collider
     ColliderInitParams colliderParams;
@@ -645,7 +613,7 @@ void CreatePrefabWallBoxCollider()
     colliderParams.bSolid = true;
 
     Entity* pPrefab = g_EnttMgr.AddPrefab(prefabName, LAYER_ENTITY);
-    pPrefab->AddComponent<Transform>(pos, sz, scale);
+    pPrefab->AddComponent<Transform>(pos, sz, NO_SCALE);
     pPrefab->AddComponent<Collider>(colliderParams);
 }
 

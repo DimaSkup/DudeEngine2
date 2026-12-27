@@ -24,9 +24,9 @@
 
 
 //to make code easier to read
-static const uint32 NO_FLIP = 0;                    // flip mode for sprites (no flip)
+static const uint32 NO_FLIP            = 0;         // flip mode for sprites (no flip)
 static const Vec2i* NO_ROTATION_CENTER = NULL;      // rotate around this center (no center)
-static const float NO_ROTATION = 0.0f;              // rotation angle (no rotation)
+static const float  NO_ROTATION        = 0.0f;      // rotation angle (no rotation)
 
 //---------------------------------------------------------
 // all the rendering specific stuff is here
