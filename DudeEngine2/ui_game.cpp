@@ -220,13 +220,13 @@ void UI_Game::RenderMouseCursor()
         dst.y1 -= offsetY;
     }
 
-    g_Render.DrawRect(pTex, 
-                      pSpr->GetSrcRect(),       // which part of texture to take
-                      dst,                      // where to render on the screen
-                      COLOR_WHITE,
-                      NO_FLIP, 
-                      NO_ROTATION_CENTER, 
-                      NO_ROTATION);
+    g_Render.DrawRectTex(pTex, 
+                         pSpr->GetSrcRect(),       // which part of texture to take
+                         dst,                      // where to render on the screen
+                         COLOR_WHITE,
+                         NO_FLIP, 
+                         NO_ROTATION_CENTER, 
+                         NO_ROTATION);
 }
 
 //---------------------------------------------------------

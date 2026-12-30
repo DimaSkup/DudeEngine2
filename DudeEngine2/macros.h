@@ -24,6 +24,15 @@
     typedef char CONCAT(static_assertion_, __LINE__)[(cond) ? 1 : -1]
 
 //---------------------------------------------------------
+// bitflags operations
+//---------------------------------------------------------
+#define FLAG(x) (1 << x)
+#define TEST_BIT(flag, bit) ((flag) &   FLAG(bit))
+#define SET_BIT(flag, bit) ((flag) |=  FLAG(bit))
+#define CLEAR_BIT(flag, bit) ((flag) &= ~FLAG(bit))
+#define TOGGLE_BIT(flag, bit) ((flag) ^=  FLAG(bit))
+
+//---------------------------------------------------------
 // Angles convertion
 //---------------------------------------------------------
 #define DEG_TO_RAD( angle )	  ( ( angle )  *PIOVER180 )

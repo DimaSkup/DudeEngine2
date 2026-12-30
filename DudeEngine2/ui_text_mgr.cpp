@@ -595,8 +595,8 @@ void TextMgr::DrawText(const char* str, const size_t len)
     pFont_ = &fonts_[currFont_];
     assert(pFont_);
 
-    Texture* pFontTex = g_AssetMgr.GetTex(pFont_->GetFontTexId());
-    assert(pFontTex);
+    Texture* pTex = g_AssetMgr.GetTex(pFont_->GetFontTexId());
+    assert(pTex);
 
     // top-left position (in pixels) of the char
     int top = y_;                     
@@ -623,7 +623,7 @@ void TextMgr::DrawText(const char* str, const size_t len)
         left += charWidth;
 
         // draw a single character
-        g_Render.DrawRect(pFontTex, src, dst, textColor_, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
+        g_Render.DrawRectTex(pTex, src, dst, textColor_, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
     }
 }
 
@@ -739,20 +739,20 @@ void TextMgr::DrawTextShadowed(const wchar_t* str, const size_t len)
             dstRectTxt.y1 + shadowOffY_,
         };
 
-        g_Render.DrawRect(pFontTex,
-                          srcRect, 
-                          dstRectShad, 
-                          shadowColor_, 
-                          NO_FLIP, 
-                          NO_ROTATION_CENTER, 
-                          NO_ROTATION);
+        g_Render.DrawRectTex(pFontTex,
+                             srcRect, 
+                             dstRectShad, 
+                             shadowColor_, 
+                             NO_FLIP, 
+                             NO_ROTATION_CENTER, 
+                             NO_ROTATION);
 
         // second, draw a char by itself...
-        g_Render.DrawRect(pFontTex, 
-                          srcRect, 
-                          dstRectTxt, 
-                          textColor_, NO_FLIP,
-                          NO_ROTATION_CENTER,
-                          NO_ROTATION);
+        g_Render.DrawRectTex(pFontTex, 
+                             srcRect, 
+                             dstRectTxt, 
+                             textColor_, NO_FLIP,
+                             NO_ROTATION_CENTER,
+                             NO_ROTATION);
     }
 }

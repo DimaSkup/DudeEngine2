@@ -82,8 +82,9 @@ public:
         componentTypeMap_[&typeid(*pComponent)] = pComponent;
         pComponent->Init();
 
-        const eComponentType type = pComponent->GetComponentType();
-        addedComponents_ |= (1 << type);
+        const eComponentType componentType = pComponent->GetComponentType();
+        assert((addedComponents_ & (1 << componentType)) == false);
+        addedComponents_ |= (1 << componentType);
 
         return *pComponent;
     }

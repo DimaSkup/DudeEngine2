@@ -159,13 +159,13 @@ void Fog::Render()
     // render 4 fog rectangles around the player
     for (int i = 0; i < NUM_FOG_RECTS; ++i)
     {
-        g_Render.DrawRect(pTex,
-                          srcRect,
-                          fogDstRects_[i],
-                          color,
-                          NO_FLIP,
-                          NO_ROTATION_CENTER,
-                          NO_ROTATION);
+        g_Render.DrawRectTex(pTex,
+                             srcRect,
+                             fogDstRects_[i],
+                             color,
+                             NO_FLIP,
+                             NO_ROTATION_CENTER,
+                             NO_ROTATION);
     }
 }
 

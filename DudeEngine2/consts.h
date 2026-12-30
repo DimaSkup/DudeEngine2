@@ -62,11 +62,14 @@ static const char pathToScriptsDir[]     = "assets/scripts/";
 //
 // errors
 //
-static const char ERR_INV_FILE[]   = "you've opened a wrong file";
-static const char ERR_EMPTY_NAME[] = "empty name";
-static const char ERR_EMPTY_PATH[] = "empty path";
-static const char ERR_OPEN_FILE[]  = "can't open a file: %s";
-static const char ERR_EMPTY_STR[]  = "empty str";
-static const char ERR_EMPTY_KEY[]  = "empty key";
+static const char ERR_INV_FILE[]            = "you've opened a wrong file";
+static const char ERR_INVALID_ID[]          = "invalid id: %u";
+static const char ERR_EMPTY_NAME[]          = "empty name";
+static const char ERR_EMPTY_PATH[]          = "empty path";
+static const char ERR_OPEN_FILE[]           = "can't open a file: %s";
+static const char ERR_EMPTY_STR[]           = "empty str";
+static const char ERR_EMPTY_KEY[]           = "empty key";
+static const char ERR_INVALID_COLLIDER[]    = "entt ([%u] '%s') has unknown type of collider (%d)";
+
 
 #endif

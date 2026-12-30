@@ -20,6 +20,7 @@
 #include "file_sys.h"
 #include "texture.h"
 #include "sound.h"
+#include "macros.h"
 #include "file.h"       // helpers for reading files
 
 #include <assert.h>
@@ -33,10 +34,10 @@ static SoundID s_LastSoundId = 0;
 
 static const char* s_InvalidWpnName            = "invalid_wpn";
 
-static const char* ERR_LOAD_RESOURCE_FROM_FILE = "can't load a resource '%s' from file: %s";
-static const char* ERR_NO_RESOURCE_BY_ID       = "no resource by id: %d";
-static const char* ERR_NO_RESOURCE_BY_NAME     = "no resource by name: %s";
-static const char* ERR_ALREADY_HAS_RESOURCE    = "already has a resource by name: %s";
+static const char ERR_LOAD_RESOURCE_FROM_FILE[] = "can't load a resource '%s' from file: %s";
+static const char ERR_NO_RESOURCE_BY_ID[]       = "no resource by id: %u";
+static const char ERR_NO_RESOURCE_BY_NAME[]     = "no resource by name: %s";
+static const char ERR_ALREADY_HAS_RESOURCE[]    = "already has a resource by name: %s";
 
 //---------------------------------------------------------
 // global instance
@@ -49,7 +50,7 @@ AssetMgr g_AssetMgr;
 void PrintByte(const uint8 n)
 {
     for (int i = 7; i >= 0; i--)
-        printf("%d", (n >> i) & 1);
+        printf("%u", (n >> i) & 1);
 }
 
 //---------------------------------------------------------
@@ -89,7 +90,7 @@ bool AssetMgr::Init()
     assert(invalidTexSz.w == MAP_TILE_SIZE && invalidTexSz.h == MAP_TILE_SIZE);
 
 
-    LoadSound("dummy_sfx", "assets/sounds/dummy.ogg");
+    LoadSound("dummy_sfx", "assets/sounds/dummy.wav");
     LoadWeapons("assets/common/weapons.cfg");
 
     LoadCommonAssets();
@@ -428,8 +429,8 @@ Texture* AssetMgr::LoadTextureFromFile(const char* filepath)
 
     // check if we have some specific errors
     upng_decode(pPngTex);
-    upng_error errCode = upng_get_error(pPngTex);
-    if (errCode != UPNG_EOK)
+
+    if (upng_get_error(pPngTex) != UPNG_EOK)
     {
         const char* errMsgs[9] = {
             { "success (no error)" },                       // UPNG_EOK
@@ -442,12 +443,16 @@ Texture* AssetMgr::LoadTextureFromFile(const char* filepath)
             { "image color format is not supported" },      // UPNG_EUNFORMAT
             { "invalid parameter to method call" }          // UPNG_EPARAM
         };
+
+        const int errCode = upng_get_error(pPngTex);
+        assert(errCode < ARRAY_SIZE(errMsgs));
       
         LogErr(LOG, "png texture err \n\t"
                     "err_code: %d \n\t"
                     "err_msg: %s\n\t"
                     "file: %s", 
                     (int)errCode, errMsgs[errCode], filepath);
+
         return nullptr;
     }
 
@@ -488,7 +493,6 @@ Texture* AssetMgr::LoadTextureFromFile(const char* filepath)
 
     // enable alpha blending
     SetTextureBlendMode(pTex, BLENDMODE_BLEND);
-    //SetTextureBlendMode(pTex, BLENDMODE_NONE);
 
     // update a texture with raw pixels
     const uint bytesPerPixel = 4;
@@ -584,14 +588,14 @@ Texture* AssetMgr::GetTex(const char* texName)
 //---------------------------------------------------------
 // Desc:  get an index of the texture by id
 //---------------------------------------------------------
-index AssetMgr::GetTexIdx(const TexID texId) const
+index AssetMgr::GetTexIdx(const TexID id) const
 {
-    const index idx = texIds_.get_idx(texId);
+    const index idx = texIds_.get_idx(id);
 
-    if (texIds_.is_valid_index(idx))
+    if (texIds_.is_valid_index(idx) && texIds_[idx] == id)
         return idx;
     
-    LogErr(LOG, ERR_NO_RESOURCE_BY_ID, (int)texId);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_ID, (int)id);
     return 0;
 }
 
@@ -814,10 +818,10 @@ index AssetMgr::GetAnimIdx(const AnimID id) const
 {
     const index idx = animIds_.get_idx(id);
 
-    if (idx > 0 && idx < animIds_.size() && animIds_[idx] == id)
+    if (animIds_.is_valid_index(idx) && animIds_[idx] == id)
         return idx;
 
-    LogErr(LOG, ERR_NO_RESOURCE_BY_ID, (int)id);
+    LogErr(LOG, ERR_NO_RESOURCE_BY_ID, id);
     return 0;
 }
 
@@ -925,12 +929,11 @@ SoundID AssetMgr::LoadSound(const char* name, const char* path)
     assert(name && name[0] != '\0');
     assert(path && path[0] != '\0');
 
-    const char* errFmt = "can't load a sound (%s) from file: %s";
 
     // check the sound name
     if (strlen(name) >= MAX_LEN_SOUND_NAME)
     {
-        LogErr(LOG, errFmt, name, path);
+        LogErr(LOG, ERR_LOAD_RESOURCE_FROM_FILE, name, path);
         LogErr(LOG, "sound name '%s' is too long (max: %d)", name, MAX_LEN_SOUND_NAME);
         return INVALID_SOUND_ID;
     }
@@ -939,7 +942,7 @@ SoundID AssetMgr::LoadSound(const char* name, const char* path)
     Sound* pSound = new Sound();
     if (!pSound->LoadFromFile(s_LastSoundId, path))
     {
-        LogErr(LOG, errFmt, name, path, "wrong file");
+        LogErr(LOG, ERR_LOAD_RESOURCE_FROM_FILE, name, path);
         SafeDelete(pSound);
         return INVALID_SOUND_ID;
     }
@@ -1101,7 +1104,7 @@ bool AssetMgr::LoadWeapons(const char* filepath)
 
         if (numWeapons_ >= NUM_ALL_WEAPONS)
         {
-            LogErr(LOG, "can't reg one more wpn (too many)");
+            LogErr(LOG, "can't register one more wpn (too many)");
             continue;
         }
 
@@ -1147,12 +1150,11 @@ const Weapon* AssetMgr::GetWpnByName(const char* wpnName) const
 //---------------------------------------------------------
 const Weapon* AssetMgr::GetWpnById(const WeaponID id) const
 {
-    if (id >= numWeapons_)
-    {
-        LogErr(LOG, "invalid weapon id (%d)", (int)id);
-        return &weapons_[0];
-    }
-    return &weapons_[id];
+    if (id < numWeapons_)
+        return &weapons_[id];
+
+    LogErr(LOG, ERR_INVALID_ID, id);
+    return &weapons_[0];
 }
 
 //---------------------------------------------------------
@@ -1197,12 +1199,11 @@ const WeaponID AssetMgr::GetWpnIdByName(const char* name) const
 //---------------------------------------------------------
 const char* AssetMgr::GetWpnNameById(const WeaponID id) const
 {
-    if (id >= numWeapons_)
-    {
-        LogErr(LOG, "invalid weapon id (%d)", (int)id);
-        return s_InvalidWpnName;
-    }
-    return wpnNames_[id].name;
+    if (id < numWeapons_)
+        return wpnNames_[id].name;
+
+    LogErr(LOG, ERR_INVALID_ID, id);
+    return s_InvalidWpnName;
 }
 
 //---------------------------------------------------------
@@ -1242,7 +1243,6 @@ void AssetMgr::SetWpnDamage(const WeaponID id, int damage)
 //=============================================================================
 // DEBUG
 //=============================================================================
-
 void AssetMgr::DumpTextures() const
 {
     const vsize n = texIds_.size();
@@ -1293,7 +1293,7 @@ void AssetMgr::DumpSounds() const
 
     for (index i = 0; i < n; ++i)
     {
-        printf("  [%2d] id %-3d ", (int)i, (int)soundIds_[i]);
+        printf("\t[%2d] id %-3d ", (int)i, (int)soundIds_[i]);
 
         printf("attr ");
         PrintByte(soundAttrs_[i]);

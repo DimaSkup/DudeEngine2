@@ -151,7 +151,7 @@ void Game::Init()
     // setup game global state
     g_GameData.pGame = this;
     g_GameData.bRunning = true;
-    g_GameData.bDebugAINavigation = false;
+    g_GameData.dbgFlags = 0;
 
     RegEvents();
     RegQuests();

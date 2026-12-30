@@ -39,9 +39,9 @@ Entity::Entity(EntityID id, const char* enttName, eLayerType layer) :
     addedComponents_(0)
 {
     assert(enttName && enttName[0] != '\0');
-    assert(strlen(enttName) < (MAX_LEN_ENTT_NAME - 1) && "entity name is too long");
+    assert(strlen(enttName) < (MAX_LEN_ENTT_NAME - 1));
 
-    strcpy(name_, enttName);
+    snprintf(name_, sizeof(name_), "%s", enttName);
 }
 
 //---------------------------------------------------------

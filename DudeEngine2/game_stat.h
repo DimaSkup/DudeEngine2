@@ -28,7 +28,6 @@ struct GameStat
     float updTimeMsEvents;
     float updTimeMsFrustumCull; // duration of the frustum culling
     float updTimeMsPlayer;      // duration of the updating the player's states
-
     float updTimeMsEnemies;     // duration of the updating the enemies states
     float updTimeMsAIPathfinding;
 

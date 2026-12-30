@@ -34,9 +34,6 @@
 // forward declaration of internal functions
 //---------------------------------------------------------
 
-// test
-void CreateTestPrefabs();
-
 // enemies
 void CreatePrefabEnemySkeleton();
 void CreatePrefabEnemySpider();
@@ -85,9 +82,6 @@ void LoadPrefabs();
 void CreateAllPrefabs()
 {
 #if 1
-    // test
-    CreateTestPrefabs();
-
     // nature
     CreatePrefabsTrees();
     CreatePrefabsBranches();
@@ -461,7 +455,7 @@ void CreatePrefabEnemyBat()
     colliderParams.type = COLLIDER_CIRCLE;
     colliderParams.pos = { 56, 64 };
     colliderParams.radius = 19;
-    colliderParams.bSolid = false;
+    colliderParams.bSolid = true;
 
     // enemy
     EnemyInitParams enemyParams;
@@ -532,9 +526,14 @@ void CreatePrefabEnemyGoblin()
 
     // get animations
     assert(g_AssetMgr.HasAnimByName("goblin_idle"));
+    assert(g_AssetMgr.HasAnimByName("goblin_walk"));
+    assert(g_AssetMgr.HasAnimByName("goblin_attack"));
+    assert(g_AssetMgr.HasAnimByName("goblin_death"));
+
     const Animation& idleAnim   = g_AssetMgr.GetAnim("goblin_idle");
     const Animation& walkAnim   = g_AssetMgr.GetAnim("goblin_walk");
     const Animation& attackAnim = g_AssetMgr.GetAnim("goblin_attack");
+    const Animation& deathAnim  = g_AssetMgr.GetAnim("goblin_death");
 
     //
     // setup prefab's init params
@@ -557,7 +556,7 @@ void CreatePrefabEnemyGoblin()
     colliderParams.type   = COLLIDER_CIRCLE;
     colliderParams.pos    = { 56, 64 };
     colliderParams.radius = 19;
-    colliderParams.bSolid = false;
+    colliderParams.bSolid = true;
 
     // enemy
     EnemyInitParams enemyParams;
@@ -577,16 +576,37 @@ void CreatePrefabEnemyGoblin()
                   pGoblin->AddComponent<Damage>(attackCooldownSec, damage);
                   pGoblin->AddComponent<Collider>(colliderParams);
 
+    Hierarchy& goblinHierarchy = pGoblin->AddComponent<Hierarchy>();
+
     Sprite& spr = pGoblin->AddComponent<Sprite>(idleAnim,
                                                 walkAnim,
                                                 attackAnim,
-                                                idleAnim,           // death
+                                                deathAnim,
                                                 idleAnim,           // damage
                                                 idleAnim,           // block
                                                 !FIXED_ON_SCREEN);
 
     spr.SetSrcRectSize(sz);
     spr.PlayAnimation(ANIM_TYPE_IDLE);
+
+    //
+    // attack a shadow to the goblin
+    //
+    const TexID texIdShadow = g_AssetMgr.GetTexId("goblin_shadow");
+    const Vec2 shadPos = { 0,0 };
+    const Vec2i shadSz = g_AssetMgr.GetTexSize(texIdShadow);
+    const int shadScale = pGoblin->GetComponent<Transform>()->GetScale();
+
+    Entity* pShad = g_EnttMgr.AddPrefab("goblinShad_", LAYER_GND_DECAL);
+
+    pShad->AddComponent<Transform>(shadPos, shadSz, shadScale);
+    Hierarchy& shadHierarchy = pShad->AddComponent<Hierarchy>();
+    Sprite& shadSpr = pShad->AddComponent<Sprite>(texIdShadow, !FIXED_ON_SCREEN);
+
+    shadSpr.SetSrcRectSize(shadSz);
+
+    goblinHierarchy.AddChild(pShad);
+    shadHierarchy.SetRelativePos({ 29, 102 });
 }
 
 
@@ -1671,19 +1691,6 @@ void CreatePrefabsBranches()
 }
 
 //---------------------------------------------------------
-// prefabs for test purposes
-//---------------------------------------------------------
-void CreateTestPrefabs()
-{
-    Entity* pPrefab = g_EnttMgr.AddPrefab("greenTriangle_", LAYER_ENTITY);
-
-                  pPrefab->AddComponent<Transform>(Vec2(0, 0), Vec2i(64, 64), 1);
-    Sprite& spr = pPrefab->AddComponent<Sprite>(g_AssetMgr.GetTexId("green_triangle"), false);
-
-    spr.SetSrcRectSize(Vec2i(64, 64));
-}
-
-//---------------------------------------------------------
 // initialization data for tree's colliders
 //---------------------------------------------------------
 struct TreeColliderParams
@@ -1749,8 +1756,6 @@ void CreatePrefabsTrees()
     const int scales[] = { 4,4,4,4,4,4, 3,2 };
 
     // sprites
-    const bool bFixedOnScreen = false;
-
     const TexID texId0 = g_AssetMgr.GetTexId("tree_dead01");
     const TexID texId1 = g_AssetMgr.GetTexId("tree_dead02");
     const TexID texId2 = g_AssetMgr.GetTexId("trees_meadows");
@@ -1937,7 +1942,7 @@ void CreatePrefabsTrees()
                         p->AddComponent<Transform>(pos, sizes[i], scales[i]);
                         p->AddComponent<Collider>(collidersParams[i]);
         Hierarchy&  h = p->AddComponent<Hierarchy>();
-        Sprite&   spr = p->AddComponent<Sprite>(texIds[i], bFixedOnScreen);
+        Sprite&   spr = p->AddComponent<Sprite>(texIds[i], !FIXED_ON_SCREEN);
        
         spr.SetSrcRectPos(srcRectPos[i]);
         spr.SetSrcRectSize(srcRectSizes[i]);
@@ -1953,11 +1958,10 @@ void CreatePrefabsTrees()
         Entity* pCol1 = g_EnttMgr.AddPrefab(colliderNameC0, LAYER_ENTITY);
         Entity* pCol2 = g_EnttMgr.AddPrefab(colliderNameC1, LAYER_ENTITY);
 
-        const int scale = 1;
         const TreeColliderParams& params = additionalCollidersParams[i];
 
-        pCol1->AddComponent<Transform>(pos, params.LCircleSizeW, scale);
-        pCol2->AddComponent<Transform>(pos, params.RCircleSizeW, scale);
+        pCol1->AddComponent<Transform>(pos, params.LCircleSizeW, NO_SCALE);
+        pCol2->AddComponent<Transform>(pos, params.RCircleSizeW, NO_SCALE);
 
         ColliderInitParams colliderParams;
         colliderParams.type   = COLLIDER_CIRCLE;
@@ -2006,10 +2010,10 @@ void CreatePrefabsTrees()
 
            pShadow->AddComponent<Transform>(shadPos, shadSz, shadScale);
     h   = &pShadow->AddComponent<Hierarchy>();
-    spr = &pShadow->AddComponent<Sprite>(texIdShadow, bFixedOnScreen);
+    spr = &pShadow->AddComponent<Sprite>(texIdShadow, !FIXED_ON_SCREEN);
     
     spr->SetSrcRectSize(shadSz);
-    spr->SetColor(255, 255, 255, 255);
+    spr->SetColor(COLOR_WHITE);
     pTree->GetComponent<Hierarchy>()->AddChild(pShadow);
     h->SetRelativePos({ 74, 376 });
 
@@ -2025,10 +2029,10 @@ void CreatePrefabsTrees()
 
            pShadow->AddComponent<Transform>(shadPos, shadSz, shadScale);
     h   = &pShadow->AddComponent<Hierarchy>();
-    spr = &pShadow->AddComponent<Sprite>(texIdShadow, bFixedOnScreen);
+    spr = &pShadow->AddComponent<Sprite>(texIdShadow, !FIXED_ON_SCREEN);
 
     spr->SetSrcRectSize(shadSz);
-    spr->SetColor(0, 0, 0, 255);
+    spr->SetColor(COLOR_BLACK);
     pTree->GetComponent<Hierarchy>()->AddChild(pShadow);
     h->SetRelativePos({ 81, 450 });
 
@@ -2044,7 +2048,7 @@ void CreatePrefabsTrees()
 
     pShadow->AddComponent<Transform>(shadPos, shadSz, shadScale);
     h = &pShadow->AddComponent<Hierarchy>();
-    spr = &pShadow->AddComponent<Sprite>(texIdShadow, bFixedOnScreen);
+    spr = &pShadow->AddComponent<Sprite>(texIdShadow, !FIXED_ON_SCREEN);
 
     spr->SetSrcRectSize(shadSz);
     spr->SetColor(255, 255, 255, 188);
@@ -2152,8 +2156,6 @@ void CreatePlayer()
     pPlayer->AddComponent<Collider>(colliderParams);
 
     // setup a player's sprite (with multiple directions)
-    const bool bFixedOnScreen = false;
-    
     Sprite& spr = pPlayer->AddComponent<Sprite>(
         g_AssetMgr.GetAnim("player_idle"),
         g_AssetMgr.GetAnim("player_move"),
@@ -2161,7 +2163,7 @@ void CreatePlayer()
         g_AssetMgr.GetAnim("player_death"),
         g_AssetMgr.GetAnim("player_damage"),
         g_AssetMgr.GetAnim("player_block"),
-        bFixedOnScreen);
+        !FIXED_ON_SCREEN);
 
     spr.SetAnimDir(ANIM_DOWN);
     spr.SetSrcRectSize({ 96,96 });

@@ -143,11 +143,10 @@ void GatherVisibleColliders()
                 break;
             }
             default:
-                LogErr(LOG, "unknown collider type (%d) for entt (%s)", (int)c->GetType(), pEntt->GetName());
+                LogErr(LOG, ERR_INVALID_COLLIDER, pEntt->GetId(), pEntt->GetName(), (int)c->GetType());
         }
     }
 }
-
 
 //---------------------------------------------------------
 // gather all the visible triggers

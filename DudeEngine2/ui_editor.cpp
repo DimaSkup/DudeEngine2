@@ -595,29 +595,31 @@ void UI_Editor::DrawRenderingControl()
 {
     if (ImGui::TreeNode("Rendering layers and layout"))
     {
-        bool bState = g_GameData.bShowColliders;
+        uint32& flags = g_GameData.dbgFlags;
+
+        bool bState = TEST_BIT(flags, R_DBG_COLLIDERS);
         if (ImGui::Checkbox("Show colliders", &bState))
-            g_GameData.bShowColliders = bState;
+            TOGGLE_BIT(flags, R_DBG_COLLIDERS);
 
-        bState = g_GameData.bShowTriggers;
+        bState = TEST_BIT(flags, R_DBG_TRIGGERS);
         if (ImGui::Checkbox("Show triggers", &bState))
-            g_GameData.bShowTriggers = bState;
+            TOGGLE_BIT(flags, R_DBG_TRIGGERS);
 
-        bState = g_GameData.bShowScreenDbgGrid;
+        bState = TEST_BIT(flags, R_DBG_SCREEN_GRID);
         if (ImGui::Checkbox("Show screen grid", &bState))
-            g_GameData.bShowScreenDbgGrid = bState;
+            TOGGLE_BIT(flags, R_DBG_SCREEN_GRID);
 
-        bState = g_GameData.bShowAttackRange;
+        bState = TEST_BIT(flags, R_DBG_ATTACK_RANGE);
         if (ImGui::Checkbox("Show attack range", &bState))
-            g_GameData.bShowAttackRange = bState;
+            TOGGLE_BIT(flags, R_DBG_ATTACK_RANGE);
 
-        bState = g_GameData.bShowEnemyVisRange;
-        if (ImGui::Checkbox("Show enemy visibility range", &bState))
-            g_GameData.bShowEnemyVisRange = bState;
+        bState = TEST_BIT(flags, R_DBG_VISIBILITY_RANGE);
+        if (ImGui::Checkbox("Show visibility ranges", &bState))
+            TOGGLE_BIT(flags, R_DBG_VISIBILITY_RANGE);
 
-        bState = g_GameData.bDebugAINavigation;
+        bState = TEST_BIT(flags, R_DBG_AI_NAVIGATION);
         if (ImGui::Checkbox("Show AI grid", &bState))
-            g_GameData.bDebugAINavigation = bState;
+            TOGGLE_BIT(flags, R_DBG_AI_NAVIGATION);
 
 
         for (int i = 0; i < NUM_LAYERS; ++i)

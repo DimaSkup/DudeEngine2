@@ -18,6 +18,24 @@
 #include "vec2.h"
 #include "types.h"
 
+
+//---------------------------------------------------------
+// do we want to render some debug stuff?
+//---------------------------------------------------------
+enum eDbgRenderFlags
+{
+    R_DBG_TEXT_INFO         = 0,    // (hit F3) show text about fps, update/rendering stats, etc.
+    R_DBG_TRIGGERS          = 1,    // visualize triggers
+    R_DBG_SCREEN_GRID       = 2,    // show a grid over the screen (split it into equal parts, useful for UI alignment)
+    R_DBG_ATTACK_RANGE      = 3,    // show attack range of the player and enemies
+    R_DBG_AI_NAVIGATION     = 4,    // show AI navigation grid and enemies movement paths 
+    R_DBG_VISIBILITY_RANGE  = 5,    // show visibility ranges of enemies, NPCs (for instance: if player got in such range - then enemy sees the player)
+    R_DBG_COLLIDERS         = 6,    // visualize colliders of entities
+};
+
+//---------------------------------------------------------
+// global data
+//---------------------------------------------------------
 struct GameData
 {
     void* pRT;
@@ -38,22 +56,16 @@ struct GameData
 
     void*    pGame;                                 // a ptr to the Game instance :)
 
-    uint32   bRunning                : 1;           // once set to false then we will exit from the engine/game
-    uint32   bShowFog                : 1;           // enable/disable fog rendering
-    uint32   bNoClip                 : 1;           // if true: camera isn't stick to the player (free fly mode)
-    uint32   bShowColliders          : 1;           // visualize colliders of entities
-    uint32   bShowTriggers           : 1;           // visualize triggers
-    uint32   bShowScreenDbgGrid      : 1;
-    uint32   bShowAttackRange        : 1;           // visualize attack range of the player and enemies
-    uint32   bDebugAINavigation      : 1;           // visualize AI navigation grid 
-    uint32   bShowDebugInfo          : 1;
-    uint32   bUseConsole             : 1;           // turn on/off the console
-    uint32   bStickEnttToMouse       : 1;           // selected entities (actually pivot) are stick to the mouse cursor
-    uint32   bPlayerInvisibleToEnemy : 1;
-    uint32   bPlayerImmortal         : 1;
-    uint32   bGamePaused             : 1;
-    uint32   bReloadLevel            : 1;
-    uint32   bShowEnemyVisRange      : 1;
+    uint32   dbgFlags;
+    uint16   bRunning                : 1;           // once set to false then we will exit from the engine/game
+    uint16   bShowFog                : 1;           // enable/disable fog rendering
+    uint16   bNoClip                 : 1;           // if true: camera isn't stick to the player (free fly mode)
+    uint16   bUseConsole             : 1;           // turn on/off the console
+    uint16   bStickEnttToMouse       : 1;           // selected entities (actually pivot) are stick to the mouse cursor
+    uint16   bPlayerInvisibleToEnemy : 1;
+    uint16   bPlayerImmortal         : 1;
+    uint16   bGamePaused             : 1;
+    uint16   bReloadLevel            : 1;
 };
 
 // global instance

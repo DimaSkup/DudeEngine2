@@ -30,8 +30,12 @@
 #include "entity_mgr.h"
 #include "components/sprite.h"
 #include "math_helpers.h"
+#include "r_debug.h"
+#include "mem_helpers.h"
 #include "camera.h"
 #include <assert.h>
+
+#include "game_stat.h"
 
 
 // if we don't want any event for button's specific action (hover, click, release)
@@ -95,7 +99,16 @@ GameStateMenu::GameStateMenu() :
     btnTextShadowOffsetX_(-1),
     btnTextShadowOffsetY_(-1)
 {
+    pDbgRender_ = NEW DbgRender();
+
     memset(buttons_, 0, sizeof(buttons_));
+}
+
+//---------------------------------------------------------
+
+GameStateMenu::~GameStateMenu()
+{
+    SafeDelete(pDbgRender_);
 }
 
 //---------------------------------------------------------
@@ -286,11 +299,13 @@ void GameStateMenu::Init()
 //---------------------------------------------------------
 void GameStateMenu::OnEnter()
 {
-    g_GameData.bGamePaused = true;
     g_Render.SetFullscreen(true);
     g_Render.ShowSysCursor(false);
+
+    g_GameData.bGamePaused = true;
     g_GameData.wndSize = g_Render.GetWndSize();
     g_GameData.viewportPos = { 0,0 };
+
     g_Text.ClearFadedTexts();
     g_UiGame.SetMouseCursorType(MOUSE_TYPE_DEFAULT);
     g_AssetMgr.PlaySound("menu_background");
@@ -324,12 +339,11 @@ void GameStateMenu::ProcessInput()
 void GameStateMenu::Update(const float dt)
 {
     for (int i = 0; i < NUM_GAME_MENU_BUTTONS; ++i)
-    {
         UpdateButton(buttons_[i]);
-    }
 
     // update animation
     Sprite* pSpr = pBackpanelEntt_->GetComponent<Sprite>();
+    assert(pSpr);
     pSpr->Update(dt);
 }
 
@@ -345,47 +359,38 @@ void GameStateMenu::OnExit()
 //---------------------------------------------------------
 void GameStateMenu::Render()
 {
-    //-----------------------
     // draw background
-    //-----------------------
     Texture* pTex = g_AssetMgr.GetTex(texIdMenuBg_);
-    Recti srcRect = { 0, pTex->w, 0, pTex->h };
-    Recti dstRect = g_Render.GetWndRecti();
 
-    g_Render.DrawRect(pTex, 
-                      srcRect, 
-                      dstRect, 
-                      COLOR_WHITE, 
-                      NO_FLIP, 
-                      NO_ROTATION_CENTER, 
-                      NO_ROTATION);
+    g_Render.DrawRectTex(pTex, 
+                         Recti(0, pTex->w, 0, pTex->h),    // src rect
+                         g_Render.GetWndRecti(),           // dst rect (whole window)
+                         COLOR_WHITE, 
+                         NO_FLIP, 
+                         NO_ROTATION_CENTER, 
+                         NO_ROTATION);
 
-    //-----------------------
     // draw a backpanel (behind buttons)
-    //-----------------------
     const Sprite* pSpr = pBackpanelEntt_->GetComponent<Sprite>();
     pTex = g_AssetMgr.GetTex(pSpr->GetTexId());
 
-    g_Render.DrawRect(pTex,
-                      pSpr->GetSrcRect(),
-                      pSpr->GetDstRect(),
-                      COLOR_WHITE,
-                      NO_FLIP,
-                      NO_ROTATION_CENTER,
-                      NO_ROTATION);
+    g_Render.DrawRectTex(pTex,
+                         pSpr->GetSrcRect(),
+                         pSpr->GetDstRect(),
+                         COLOR_WHITE,
+                         NO_FLIP,
+                         NO_ROTATION_CENTER,
+                         NO_ROTATION);
 
-    //-----------------------
-    // draw buttons
-    //-----------------------
 
     // can render buttons only after backpanel completely appears
     if (pSpr->IsAnimPlayedOnce())
         DrawButtons();
 
-    //-----------------------
-    // render in-game mouse cursor
-    //-----------------------
     g_UiGame.RenderMouseCursor();
+
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_TEXT_INFO))
+        pDbgRender_->RenderDbgInfo();
 }
 
 //---------------------------------------------------------
@@ -643,7 +648,7 @@ void GameStateMenu::DrawButtons()
             currTexId = texId;
         }
 
-        g_Render.DrawRect(pTex, src, dst, btnColor, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
+        g_Render.DrawRectTex(pTex, src, dst, btnColor, NO_FLIP, NO_ROTATION_CENTER, NO_ROTATION);
         
         g_Text.SetPos(btn.textPosX, btn.textPosY);
         g_Text.Draw(btn.key);       // push text for rendering

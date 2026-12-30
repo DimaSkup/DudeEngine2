@@ -72,11 +72,10 @@ public:
                    
     void           DrawFillRect(const Recti& rect);
     void           DrawFillRect(int x0, int y0, int x1, int y1);
-
     void           DrawRect(int x0, int y0, int x1, int y1);
-    void           DrawRectEx(int x0, int y0, int x1, int y1, const Color& c, const int borderWidth);
                    
     void           DrawPixel(int x, int y);
+    void           DrawPixels(Vec2i* pixels, int count);
     void           DrawLine(int x1, int y1, int x2, int y2);
 
     void           DrawCircle(int cx, int cy, int r);
@@ -84,13 +83,13 @@ public:
 
     void           DrawElipse(int cx, int cy, int a, int b);
 
-    void           DrawRect(Texture* pTex,
-                            const Recti& srcRect,
-                            const Recti& dstRect,
-                            const Color rgba,
-                            const uint32 flip,
-                            const Vec2i* rotationCenter,
-                            const float angle);
+    void           DrawRectTex(Texture* pTex,
+                               const Recti& srcRect,
+                               const Recti& dstRect,
+                               const Color rgba,
+                               const uint32 flip,
+                               const Vec2i* rotationCenter,
+                               const float angle);
 
     void DrawRenderItems(const cvector<RenderItem>& items);
 

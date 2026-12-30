@@ -136,7 +136,7 @@ void GameStateRun::ProcessInput()
 
             else if (e.keyboard.code == KEY_F3 && !bRepeat)
             {
-                g_GameData.bShowDebugInfo = ~g_GameData.bShowDebugInfo;
+                TOGGLE_BIT(g_GameData.dbgFlags, R_DBG_TEXT_INFO);
             }
 
             // hot-reload of Lua-scripts
@@ -252,17 +252,16 @@ void GameStateRun::Render()
     // render game UI elements
     g_Render.DrawRenderItems(g_RenderLists[LAYER_UI].items);
 
-    //
     // render debugging stuff
-    //
-#if 0
-    dbgRender_.Render(g_VisibleEntts[LAYER_ENTITY].entts,
-                      GetVisibleTriggers(),
-                      GetVisibleEnemies());
+    if (g_GameData.dbgFlags)
+    {
+        pDbgRender_->Render(g_VisibleEntts[LAYER_ENTITY].entts,
+                            GetVisibleTriggers(),
+                            GetVisibleEnemies());
+    }
 
-    if (g_GameData.bDebugAINavigation)
-        aiPathFinding_.RenderDebug();
-#endif
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_AI_NAVIGATION))
+        g_AIPathFinding.RenderDebug();
 
     LuaCall("RenderSceneUI");
     g_Text.Render();
@@ -570,7 +569,7 @@ void UpdateEnemies()
         g_AIPathFinding.SetEnd(playerCenter.x, playerCenter.y);
         g_AIPathFinding.SolveAStar();
 
-        if (g_GameData.bDebugAINavigation)
+        if (TEST_BIT(g_GameData.dbgFlags, R_DBG_AI_NAVIGATION))
             g_AIPathFinding.PushPathToRender();
 
         g_GameStat.updTimeMsAIPathfinding += Sys_Milliseconds(begPathFind, Sys_TimePoint());

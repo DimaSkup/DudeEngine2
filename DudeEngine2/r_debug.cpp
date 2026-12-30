@@ -40,31 +40,31 @@ void DbgRender::Render(
     const cvector<EntityID>& visibleTriggers,
     const cvector<EntityID>& visibleEnemies)
 {
+    assert(g_GameData.dbgFlags);    // any flag must be set
+
     // if we're in the game menu we render only dbg text
-    if (g_GameData.bGamePaused)
+    if (g_GameData.bGamePaused && TEST_BIT(g_GameData.dbgFlags, R_DBG_TEXT_INFO))
     {
-        if (g_GameData.bShowDebugInfo)
-            RenderDbgInfo();
+        RenderDbgInfo();
         return;
     }
 
-    if (g_GameData.bShowColliders)
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_COLLIDERS))
         RenderColliders(sceneObjects);
 
-    if (g_GameData.bShowTriggers)
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_TRIGGERS))
         RenderTriggers(visibleTriggers);
 
-    if (g_GameData.bShowScreenDbgGrid)
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_SCREEN_GRID))
         RenderScreenGrid();
 
-    if (g_GameData.bShowAttackRange)
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_ATTACK_RANGE))
         RenderAttackRanges(visibleEnemies);
 
-    if (g_GameData.bShowEnemyVisRange)
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_VISIBILITY_RANGE))
         RenderEnemiesVisibilityRanges(visibleEnemies);
 
-    // text info
-    if (g_GameData.bShowDebugInfo)
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_TEXT_INFO))
         RenderDbgInfo();
 }
 
@@ -85,8 +85,6 @@ void DbgRender::RenderEditorSelectedEnttsCursors(
     const Vec2i offset = Vec2iNeg(GetCameraPos());
 
     // setup cursors params
-    const Color orange = U32toRGBA(0xFF0080FF);    // orange
-    const Color red    = U32toRGBA(0xFF0000FF);    // red
     const int borderWidth = 5;
 
     for (int i = 0; i < numEntts; ++i)
@@ -102,9 +100,11 @@ void DbgRender::RenderEditorSelectedEnttsCursors(
 
         // pivot's cursor is orange
         if (pivotEnttIdx == i)
-            g_Render.DrawRectEx(l, t, r, b, orange, borderWidth);
+            g_Render.SetDrawColor(COLOR_ORANGE);
         else
-            g_Render.DrawRectEx(l, t, r, b, red, borderWidth);
+            g_Render.SetDrawColor(COLOR_RED);
+
+        g_Render.DrawRect(l, t, r, b);
     }
 }
 
@@ -301,20 +301,18 @@ void DbgRender::RenderTriggers(const cvector<EntityID>& enttsIds)
 
     // apply the same rendering params for all the triggers
     g_Render.SetRenderDrawBlendMode(BLENDMODE_BLEND);
-    g_Render.SetDrawColor(0, 0, 255, 128);
+    g_Render.SetDrawColor(COLOR_BLUE_HALF);
 
     // visualize each trigger
     for (const EntityID id : enttsIds)
     {
         const Entity* pEntt = g_EnttMgr.GetEntt(id);
-        assert(pEntt->HasComponent(COMPONENT_TRIGGER));
-        
         const Collider* c = pEntt->GetComponent<Collider>();
-        assert(c);
 
-        //
+        assert(c);
+        assert(pEntt->HasComponent(COMPONENT_TRIGGER));
+
         // render a box
-        //
         if (c->GetType() == COLLIDER_BOX)
         {
             const Recti box = c->GetBoxInWorld();
@@ -328,22 +326,20 @@ void DbgRender::RenderTriggers(const cvector<EntityID>& enttsIds)
             g_Render.DrawFillRect(l, t, r, b);
         }
 
-        //
         // render a circle
-        //
         else if (c->GetType() == COLLIDER_CIRCLE)
         {
             const CircleFixed circle = c->GetCircleInWorld();
             const int cx = circle.cx + offset.x;
             const int cy = circle.cy + offset.y;
 
-            g_Render.DrawCircle(cx, cy, circle.r);
-        }
-        else
-        {
-            LogErr(LOG, "unknown type of collider (entt [id: %d, name: %s], collider: %d", id, pEntt->GetName(), c->GetType());
+            g_Render.DrawCircleFill(cx, cy, circle.r);
         }
 
+        else
+        {
+            LogErr(LOG, ERR_INVALID_COLLIDER, pEntt->GetId(), pEntt->GetName(), (int)c->GetType());
+        }
     }
 
     g_Render.SetRenderDrawBlendMode(BLENDMODE_NONE);
@@ -359,15 +355,13 @@ void DbgRender::RenderColliders(const cvector<Entity*>& entts)
 
     g_Render.SetDrawColor(COLOR_YELLOW);
 
-    for (Entity* pEntt : entts)
+    for (const Entity* pEntt : entts)
     {
         const Collider* c = pEntt->GetComponent<Collider>();
         if (!c)
             continue;
 
-        //
         // render a box
-        //
         if (c->GetType() == COLLIDER_BOX)
         {
             const Recti box = c->GetBoxInWorld();
@@ -381,9 +375,7 @@ void DbgRender::RenderColliders(const cvector<Entity*>& entts)
             g_Render.DrawRect(l, t, r, b);
         }
         
-        //
         // render a circle
-        //
         else if (c->GetType() == COLLIDER_CIRCLE)
         {
             const CircleFixed circle = c->GetCircleInWorld();
@@ -394,6 +386,6 @@ void DbgRender::RenderColliders(const cvector<Entity*>& entts)
         }
 
         else
-            LogErr(LOG, "unknown type of collider (%d) for entt", (int)c->GetType(), pEntt->GetName());
+            LogErr(LOG, ERR_INVALID_COLLIDER, pEntt->GetId(), pEntt->GetName(), (int)c->GetType());
     }
 }

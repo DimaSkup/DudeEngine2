@@ -34,8 +34,9 @@ public:
         const int numEntts,
         const int pivotEnttIdx);
 
-private:
     void RenderDbgInfo();
+
+private:
     void RenderScreenGrid();
     void RenderTriggers(const cvector<EntityID>& enttsIds);
     void RenderColliders(const cvector<Entity*>& entts);

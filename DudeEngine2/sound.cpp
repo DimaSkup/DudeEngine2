@@ -80,6 +80,8 @@ bool Sound::LoadFromFile(SoundID id, const char* path)
     pSound_ = new ma_sound();
 
 
+#if 0   // read .OGG files
+
     FILE* fp = fopen("assets/sounds/dummy.ogg", "rb");
     assert(fp);
 
@@ -101,16 +103,7 @@ bool Sound::LoadFromFile(SoundID id, const char* path)
 
     delete[] mem;
 
-
-
-
-
-
-
-
-
-
-#if 0
+#else   // read .WAV files
 
     ma_decoder decoder;
     ma_result res = ma_decoder_init_file(path, NULL, &decoder);
@@ -123,9 +116,10 @@ bool Sound::LoadFromFile(SoundID id, const char* path)
                                           NULL, 
                                           pSound_);
 #endif
+
     if (res != MA_SUCCESS)
     {
-        LogErr(LOG, "can't init a sound from file (%s), err: %s", path, ma_result_description(res));
+        LogFatal(LOG, "can't init a sound from file (%s), err: %s", path, ma_result_description(res));
     }
 
     id_ = id;

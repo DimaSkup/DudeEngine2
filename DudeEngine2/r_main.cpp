@@ -313,7 +313,7 @@ void CRender::SetRenderDrawBlendMode(const eBlendMode mode)
 //---------------------------------------------------------
 void CRender::SetDrawColor(const Color c)
 {
-    SetDrawColor(c.r, c.g, c.b, c.a);
+    SDL_SetRenderDrawColor(pRenderer_, c.r, c.g, c.b, c.a);
 }
 
 void CRender::SetDrawColor(const uint8 r, const uint8 g, const uint8 b, const uint8 a)
@@ -358,6 +358,14 @@ void CRender::DrawPixel(int x, int y)
 }
 
 //---------------------------------------------------------
+// draw multiple points on the current rendering target
+//---------------------------------------------------------
+void CRender::DrawPixels(Vec2i* pixels, int count)
+{
+    SDL_RenderDrawPoints(pRenderer_, (SDL_Point*)pixels, count);
+}
+
+//---------------------------------------------------------
 // draw a circle with center at (cx,cy) and radius r;
 // setup its color using SetDrawColor()
 //---------------------------------------------------------
@@ -366,6 +374,8 @@ void CRender::DrawCircle(int cx, int cy, int r)
     int d = 3 - (2 * r);
     int x = 0;
     int y = r;
+
+    Vec2i points[8];
 
     // draw all 8 pixels present at symmetric position
     DrawPixel(cx + x, cy + y);
@@ -391,15 +401,16 @@ void CRender::DrawCircle(int cx, int cy, int r)
         x++;
 
         // draw all 8 pixels present at symmetric position
-        DrawPixel(cx + x, cy + y);
-        DrawPixel(cx + y, cy + x);
-        DrawPixel(cx + y, cy - x);
-        DrawPixel(cx + x, cy - y);
+        points[0] = {cx + x, cy + y};
+        points[1] = {cx + y, cy + x};
+        points[2] = {cx + y, cy - x};
+        points[3] = {cx + x, cy - y};
+        points[4] = {cx - x, cy - y};
+        points[5] = {cx - y, cy - x};
+        points[6] = {cx - y, cy + x};
+        points[7] = {cx - x, cy + y};
 
-        DrawPixel(cx - x, cy - y);
-        DrawPixel(cx - y, cy - x);
-        DrawPixel(cx - y, cy + x);
-        DrawPixel(cx - x, cy + y);
+        DrawPixels(points, 8);
     }
 }
 
@@ -408,19 +419,31 @@ void CRender::DrawCircle(int cx, int cy, int r)
 //---------------------------------------------------------
 void CRender::DrawCircleFill(int cx, int cy, int r)
 {
-    for (int w = 0; w < r*2; ++w)
+    for (int h = 0; h < r; ++h)
     {
-        for (int h = 0; h < r*2; ++h)
-        {
-            int dx = r - w; // horizontal offset
-            int dy = r - h; // vertical offset
+        const int dy = r - h;
+        int w = 0;
 
-            if ((dx * dx + dy * dy) <= (r * r))
-            {
-                SDL_RenderDrawPoint(pRenderer_, cx+dx, cy+dy);
-            }
+        // find start X
+        for (w = 0; w < r; ++w)
+        {
+            // if happened to be inside the circle....
+            if ((SQR(r - w) + SQR(dy)) <= SQR(r))
+                break;
         }
+
+        const int x0 = cx - (r - w);
+        const int x1 = cx + (r - w);
+        const int t  = cy - (r - h);
+        const int b  = cy + (r - h);
+
+        // since circle is symmetric we can put 2 horizontal lines at once
+        SDL_RenderDrawLine(pRenderer_, x0, t, x1, t);
+        SDL_RenderDrawLine(pRenderer_, x0, b, x1, b);
     }
+   
+    // draw a single horizontal line in the middle
+    SDL_RenderDrawLine(pRenderer_, cx-r, cy, cx+r, cy);
 }
 
 //---------------------------------------------------------
@@ -437,11 +460,20 @@ void CRender::DrawCircleFill(int cx, int cy, int r)
 //---------------------------------------------------------
 void CRender::DrawElipse(int cx, int cy, int a, int b)
 {
-    for (float t = 0; t < M_2PI; t += 0.01f)
+    Vec2i points[4];
+
+    for (float t = 0; t < PIDIV2; t += 0.01f)
     {
         const float x = a * cosf(t);
         const float y = b * sinf(t);
-        SDL_RenderDrawPoint(pRenderer_, x+cx, y+cy);
+
+        // draw all 4 pixels present at symmetric position
+        points[0] = {(int)(cx - x), (int)(cy - y)};
+        points[1] = {(int)(cx + x), (int)(cy - y)};
+        points[2] = {(int)(cx - x), (int)(cy + y)};
+        points[3] = {(int)(cx + x), (int)(cy + y)};
+
+        DrawPixels(points, 4);
     }
 }
 
@@ -460,22 +492,8 @@ void CRender::DrawLine(int x1, int y1, int x2, int y2)
 //---------------------------------------------------------
 void CRender::DrawRect(int x0, int y0, int x1, int y1)
 {
-    g_Render.DrawLine(x0, y0, x1, y0);   // upper horizontal
-    g_Render.DrawLine(x1, y0, x1, y1);   // right vertical
-    g_Render.DrawLine(x0, y1, x1, y1);   // bottom horizontal
-    g_Render.DrawLine(x0, y0, x0, y1);   // left vertical
-}
-
-//---------------------------------------------------------
-// draw a rectangle with min point (x0,y0) and max point (x1,y1);
-//---------------------------------------------------------
-void CRender::DrawRectEx(int x0, int y0, int x1, int y1, const Color& c, const int borderWidth)
-{
-    g_Render.SetDrawColor(c.r, c.g, c.b, c.a);
-    g_Render.DrawLine(x0, y0, x1, y0);   // upper horizontal
-    g_Render.DrawLine(x1, y0, x1, y1);   // right vertical
-    g_Render.DrawLine(x0, y1, x1, y1);   // bottom horizontal
-    g_Render.DrawLine(x0, y0, x0, y1);   // left vertical
+    const SDL_Rect rect = { x0, y0, x1-x0, y1-y0 };
+    SDL_RenderDrawRect(pRenderer_, &rect);
 }
 
 //---------------------------------------------------------
@@ -485,13 +503,13 @@ void CRender::DrawRectEx(int x0, int y0, int x1, int y1, const Color& c, const i
 //        center  - rotation center (can be NULL)
 //        angle   - rotation angle
 //---------------------------------------------------------
-void CRender::DrawRect(Texture* pTex,
-                       const Recti& srcRect,
-                       const Recti& dstRect,
-                       const Color color,
-                       const uint32 flip,
-                       const Vec2i* center,
-                       const float angle)
+void CRender::DrawRectTex(Texture* pTex,
+                          const Recti& srcRect,
+                          const Recti& dstRect,
+                          const Color color,
+                          const uint32 flip,
+                          const Vec2i* center,
+                          const float angle)
 {
     assert(pTex);
     assert(flip >= 0 && flip < NUM_RENDER_FLIP_MODES);
@@ -501,7 +519,7 @@ void CRender::DrawRect(Texture* pTex,
     SetTextureAlphaMod(pTex, color.a);
 
     const SDL_Rect src = { srcRect.x0, srcRect.y0, srcRect.x1 - srcRect.x0, srcRect.y1 - srcRect.y0 };
-    SDL_Rect dst = { dstRect.x0, dstRect.y0, dstRect.x1 - dstRect.x0, dstRect.y1 - dstRect.y0 };
+    SDL_Rect       dst = { dstRect.x0, dstRect.y0, dstRect.x1 - dstRect.x0, dstRect.y1 - dstRect.y0 };
 
     switch (scale_)
     {
@@ -631,12 +649,12 @@ void CRender::DrawRenderItems(const cvector<RenderItem>& items)
 {
     for (const RenderItem& it : items)
     {
-        g_Render.DrawRect(it.pTex,
-                          it.srcRect,
-                          it.dstRect,
-                          it.color,
-                          it.flipMode,
-                          NO_ROTATION_CENTER,
-                          NO_ROTATION);
+        g_Render.DrawRectTex(it.pTex,
+                             it.srcRect,
+                             it.dstRect,
+                             it.color,
+                             it.flipMode,
+                             NO_ROTATION_CENTER,
+                             NO_ROTATION);
     }
 }

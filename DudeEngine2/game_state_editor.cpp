@@ -32,6 +32,7 @@
 #include "ui_game.h"
 #include "r_debug.h"
 #include "ai_path_finding.h"
+#include "frustum_cull.h"
 
 #include "components/collider.h"
 #include "components/transform.h"
@@ -171,7 +172,15 @@ void GameStateEditor::Render()
     // render game UI elements
     g_Render.DrawRenderItems(g_RenderLists[LAYER_UI].items);
 
-    if (g_GameData.bDebugAINavigation)
+    // render debugging stuff
+    if (g_GameData.dbgFlags)
+    {
+        pDbgRender_->Render(g_VisibleEntts[LAYER_ENTITY].entts,
+                            GetVisibleTriggers(),
+                            GetVisibleEnemies());
+    }
+
+    if (TEST_BIT(g_GameData.dbgFlags, R_DBG_AI_NAVIGATION))
         g_AIPathFinding.RenderDebug();
 
     // draw a rectangle around each selected entity to highlight it
@@ -274,8 +283,6 @@ void GameStateEditor::ChangeSelectedEnttsPos(Vec2i newCenter)
         Entity* pEntt = g_EnttMgr.GetEntt(ids[i]);
         pEntt->GetComponent<Transform>()->Translate(offset);
     }
-
-
 }
 
 //---------------------------------------------------------
@@ -916,6 +923,7 @@ void GameStateEditor::DrawHighlightSelectedEntts()
         const int x1 = x0 + MAP_CELL_SIZE;
         const int y1 = y0 + MAP_CELL_SIZE;
 
-        g_Render.DrawRectEx(x0, y0, x1, y1, COLOR_RED, 1);
+        g_Render.SetDrawColor(COLOR_RED);
+        g_Render.DrawRect(x0, y0, x1, y1);
     }
 }
